@@ -2862,6 +2862,10 @@ html:root body .mc:not(.mc--task) .mc__tag{background:color-mix(in srgb,var(--c)
 #view .ad-tbl td,#view .ad-tbl th{white-space:nowrap}
 #view .ad-tbl tr.is-cur td{font-weight:700}
 .ad-camp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view .ad-chsel{width:100%;height:30px;padding:0 6px;font:500 12.5px/1 var(--sans);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;outline:0}
+#view .ad-chsel.is-none{color:var(--alert);border-color:var(--alert)}
+#view .ad-chsum{margin-bottom:14px}
+#view .ad-chsum tbody tr{cursor:pointer}
 .ad-none{text-align:center;color:var(--mut);padding:18px 0}
 .ad-spend{position:relative}
 .ad-bar{display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--line2,#eceef1);margin-right:8px;vertical-align:middle;overflow:hidden}
@@ -3040,7 +3044,7 @@ function clearSnap(){ try{ localStorage.removeItem(snapKey()); }catch(e){} }
 function saveSnap(){
   if(!snapshotOK()) return;
   try{
-    const o={ v:SNAP_V, t:Date.now(), brands:DB.brands, inquiries:DB.inquiries||[], traffic:DB.traffic||[], inq:(DB.settings&&DB.settings.inq)||{} };
+    const o={ v:SNAP_V, t:Date.now(), brands:DB.brands, inquiries:DB.inquiries||[], traffic:DB.traffic||[], inq:(DB.settings&&DB.settings.inq)||{}, adch:(DB.settings&&DB.settings.adch)||{} };
     for(const k of SNAP_ARR) o[k]=DB[k]||[];
     localStorage.setItem(snapKey(), JSON.stringify(o));
   }catch(e){ clearSnap(); }
@@ -3055,6 +3059,7 @@ function loadSnap(){
     for(const k of SNAP_ARR) DB[k]=o[k];
     DB.inquiries=Array.isArray(o.inquiries)?o.inquiries:[]; DB.traffic=Array.isArray(o.traffic)?o.traffic:[];
     if(o.inq && typeof o.inq==='object') DB.settings.inq=o.inq;
+    if(o.adch && typeof o.adch==='object' && !DB.settings.adch) DB.settings.adch=o.adch;
     return true;
   }catch(e){ return false; }
 }
@@ -4487,6 +4492,19 @@ async function pushConfig(){
     else await api({action:'create', database_id:dbId, properties:props});
   }catch(e){}
 }
+/* 광고 캠페인 → 채널 지정. 설정 DB의 'adch' 행에 {브랜드ID:{캠페인키:채널}}로 저장 */
+async function pushAdCh(){
+  const s=DB.settings; const dbId=s.db&&s.db.config; if(!s.workerUrl||!dbId) return;
+  try{
+    const res=await api({action:'query', database_id:dbId});
+    const row=(res.results||[]).find(p=>(p.properties['항목']?.title?.[0]?.plain_text||'')==='adch');
+    const props={ '항목':{title:[{text:{content:'adch'}}]},
+      '값':{rich_text:[{text:{content:JSON.stringify(s.adch||{})}}]},
+      '수정시각':{rich_text:[{text:{content:new Date().toISOString()}}]} };
+    if(row) await api({action:'update', page_id:row.id, properties:props});
+    else await api({action:'create', database_id:dbId, properties:props});
+  }catch(e){ toast('캠페인 채널 저장 실패: '+(e.message||''),3500); }
+}
 async function pullConfig(){
   const s=DB.settings; const dbId=s.db&&s.db.config; if(!s.workerUrl||!dbId) return;
   try{
@@ -5166,6 +5184,14 @@ function scheduleAds(){
   const done=entry=>{ if(AD.token[k]!==token) return; AD.cache[k]=entry; delete AD.token[k]; if(UI.tab==='ads' && UI.brand===b.id && UI.ym===ym) render(); };
   apiAds(b, ym).then(data=>done({at:Date.now(), data})).catch(err=>done({at:Date.now(), error:err.message||'광고 데이터를 읽지 못했습니다'}));
 }
+const AD_CH_ALIAS={'쇼피파이':/shopify|쇼피파이|자사몰|공홈|website|\bweb\b|\bsite\b/i,'자사몰':/shopify|쇼피파이|자사몰|공홈/i,'팝업':/popup|pop-up|팝업/i,'오프라인 팝업':/popup|pop-up|팝업/i};
+const adCampKey=r=>String(r.campaignId||r.campaign||'');
+function adChOf(bid,key,name,chs){
+  const set=(DB.settings.adch||{})[bid]||{};
+  if(key in set) return chs.includes(set[key])?set[key]:'';
+  const n=String(name||''), flat=n.replace(/\s+/g,'').toLowerCase();
+  return chs.find(ch=>flat.includes(ch.replace(/\s+/g,'').toLowerCase()) || (AD_CH_ALIAS[ch]&&AD_CH_ALIAS[ch].test(n))) || '';
+}
 function adsView(){
   const b=brandOf(UI.brand), ym=UI.ym;
   const hd=uxHd('광고',`${esc(b.ko||b.name)} · 메타 광고 일별 비용·성과와 순매출`);
@@ -5186,9 +5212,19 @@ function adsView(){
   const M=sumOf(monthRows), net=totals(b.id,ym).actual;
   const adDays=new Set(monthRows.filter(r=>r.spend>0).map(r=>r.date)).size;
   const months=[-5,-4,-3,-2,-1,0].map(n=>ymShift(ym,n)).map(mm=>({m:mm, ...sumOf(rows.filter(r=>r.date.startsWith(mm))), net:totals(b.id,mm).actual}));
-  const camps=Object.values(monthRows.reduce((acc,r)=>{ const k=r.campaignId||r.campaign; (acc[k]=acc[k]||{name:r.campaign,list:[]}).list.push(r); return acc; },{}))
-    .map(c=>({name:c.name, ...sumOf(c.list)})).filter(c=>c.spend||c.impressions).sort((a,b2)=>b2.spend-a.spend);
-  const dayRows=days.map(ds=>({ds, ...sumOf(monthRows.filter(r=>r.date===ds)), net:netDay(ds)}));
+  /* 채널: 매출·손익과 같은 유통사 목록. 캠페인마다 어느 채널 매출을 올리려는 광고인지 지정 */
+  const chs=monthChannels(b.id,ym);
+  const chOfRow=r=>adChOf(b.id,adCampKey(r),r.campaign,chs);
+  const camps=Object.values(monthRows.reduce((acc,r)=>{ const k=adCampKey(r); (acc[k]=acc[k]||{key:k,name:r.campaign,list:[]}).list.push(r); return acc; },{}))
+    .map(c=>({key:c.key, name:c.name, ch:adChOf(b.id,c.key,c.name,chs), ...sumOf(c.list)})).filter(c=>c.spend||c.impressions).sort((a,b2)=>b2.spend-a.spend);
+  const hasNone=monthRows.some(r=>(r.spend||r.impressions)&&!chOfRow(r));
+  const adCh=(UI.adCh===''||chs.includes(UI.adCh)||(UI.adCh==='-'&&hasNone))?(UI.adCh||''):'';
+  const chRows=adCh===''?monthRows:monthRows.filter(r=>adCh==='-'?!chOfRow(r):chOfRow(r)===adCh);
+  const netCh=ds=>adCh===''?netDay(ds):adCh==='-'?0:dayAmt(b.id,ds,adCh);
+  const dayRows=days.map(ds=>({ds, ...sumOf(chRows.filter(r=>r.date===ds)), net:netCh(ds)}));
+  const D=sumOf(chRows), dNet=dayRows.reduce((a,d)=>a+d.net,0), dDays=new Set(chRows.filter(r=>r.spend>0).map(r=>r.date)).size;
+  const chSum=[...chs.map(ch=>({ch,label:ch,...sumOf(monthRows.filter(r=>chOfRow(r)===ch)),net:chActual(b.id,ym,ch).v})),
+    ...(hasNone?[{ch:'-',label:'채널 미지정',...sumOf(monthRows.filter(r=>!chOfRow(r))),net:0}]:[])];
   const smax=Math.max(1,...dayRows.map(d=>d.spend));
   const stamp=hit.data.fetchedAt?new Date(hit.data.fetchedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
   const tile=(label,val,sub,bad)=>`<div class="ad-kpi"><p>${label}</p><b class="${bad?'is-bad':''}">${val}</b><span>${sub}</span></div>`;
@@ -5213,15 +5249,22 @@ function adsView(){
     <section class="card">
       <div class="card__hd"><h3>캠페인별</h3><span class="eyebrow">${Number(ym.slice(5))}월 · ${camps.length}개</span></div>
       <table class="dt ad-tbl ad-camps">
-        <colgroup><col style="width:44%"><col><col style="width:11%"><col><col style="width:12%"></colgroup>
-        <thead><tr><th>캠페인</th><th class="num">광고비</th><th class="num">구매</th><th class="num">구매액</th><th class="num">ROAS</th></tr></thead>
-        <tbody>${camps.length?camps.map(c=>`<tr><td class="ad-camp" title="${esc(c.name)}">${esc(String(c.name||'').replace(/^(VIVICATE|AUBE(\s?SEOUL)?)_/i,''))}</td><td class="num">${won(c.spend)}</td><td class="num">${won(c.purchases)}</td><td class="num">${won(c.value)}</td><td class="num"><b>${f2(c.value/c.spend)}</b></td></tr>`).join(''):`<tr><td colspan="5" class="ad-none">이 달 광고 기록이 없어요</td></tr>`}</tbody>
+        <colgroup><col style="width:34%"><col style="width:112px"><col><col style="width:10%"><col><col style="width:11%"></colgroup>
+        <thead><tr><th>캠페인</th><th>채널</th><th class="num">광고비</th><th class="num">구매</th><th class="num">구매액</th><th class="num">ROAS</th></tr></thead>
+        <tbody>${camps.length?camps.map(c=>`<tr><td class="ad-camp" title="${esc(c.name)}">${esc(String(c.name||'').replace(/^(VIVICATE|AUBE(\s?SEOUL)?)_/i,''))}</td><td><select class="ad-chsel${c.ch?'':' is-none'}" data-adch="${esc(c.key)}"><option value="">미지정</option>${chs.map(ch=>`<option value="${esc(ch)}" ${c.ch===ch?'selected':''}>${esc(ch)}</option>`).join('')}</select></td><td class="num">${won(c.spend)}</td><td class="num">${won(c.purchases)}</td><td class="num">${won(c.value)}</td><td class="num"><b>${f2(c.value/c.spend)}</b></td></tr>`).join(''):`<tr><td colspan="6" class="ad-none">이 달 광고 기록이 없어요</td></tr>`}</tbody>
       </table>
     </section>
   </div>
 
   <section class="card sv-card">
-    <div class="card__hd"><h3>일별 광고비 · 성과</h3><span class="eyebrow">${adDays}일 집행</span><span class="eyebrow" style="margin-left:auto">${stamp?`마지막 수집 ${stamp}`:''}</span></div>
+    <div class="card__hd"><h3>일별 광고비 · 성과</h3>
+      <div class="pv-seg sv-chseg">${[['','전체'],...chs.map(ch=>[ch,ch]),...(hasNone?[['-','미지정']]:[])].map(([v,l])=>`<button type="button" class="${adCh===v?'is-on':''}" data-adchseg="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+      <span class="eyebrow">${dDays}일 집행</span><span class="eyebrow" style="margin-left:auto">${stamp?`마지막 수집 ${stamp}`:''}</span></div>
+    ${adCh===''?`<table class="dt ad-tbl ad-chsum">
+      <thead><tr><th>채널</th><th class="num">광고비</th><th class="num">광고비 몫</th><th class="num">메타 구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l">순매출</th><th class="num">광고비 비중</th><th class="num">매출 효율</th></tr></thead>
+      <tbody>${chSum.map(c=>`<tr class="dt__click" data-adchseg="${esc(c.ch)}"><td><b>${esc(c.label)}</b></td><td class="num"><b>${won(c.spend)}</b></td><td class="num">${pc(c.spend,M.spend)}</td><td class="num">${won(c.purchases)}</td><td class="num">${won(c.value)}</td><td class="num">${f2(c.value/c.spend)}</td><td class="num sv-l">${c.ch==='-'?'—':won(c.net)}</td><td class="num">${c.ch==='-'?'—':pc(c.spend,c.net)}</td><td class="num">${c.ch==='-'?'—':f2(c.net/c.spend)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num">${won(M.spend)}</td><td class="num">${M.spend?'100%':'—'}</td><td class="num">${won(M.purchases)}</td><td class="num">${won(M.value)}</td><td class="num">${f2(M.value/M.spend)}</td><td class="num sv-l">${won(net)}</td><td class="num">${pc(M.spend,net)}</td><td class="num">${f2(net/M.spend)}</td></tr></tfoot>
+    </table>`:''}
     <div class="sv-gridwrap"><table class="dt sv-grid ad-day">
       <thead><tr><th>날짜</th><th class="num">광고비</th><th class="num">노출</th><th class="num">클릭</th><th class="num">CTR</th><th class="num">CPC</th><th class="num sv-l">메타 구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l">순매출</th><th class="num">광고비 비중</th></tr></thead>
       <tbody>${dayRows.map(d=>{ const w=wd(d.ds), has=d.spend||d.impressions;
@@ -5231,9 +5274,9 @@ function adsView(){
           <td class="num">${has?pc(d.clicks,d.impressions):''}</td><td class="num">${has?dv(d.spend,d.clicks):''}</td>
           <td class="num sv-l">${has?won(d.purchases):''}</td><td class="num">${has?won(d.value):''}</td><td class="num">${has?`<b>${f2(d.value/d.spend)}</b>`:''}</td>
           <td class="num sv-l">${d.net?won(d.net):''}</td><td class="num">${has&&d.net?pc(d.spend,d.net):''}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td>합계</td><td class="num">${won(M.spend)}</td><td class="num">${won(M.impressions)}</td><td class="num">${won(M.clicks)}</td><td class="num">${pc(M.clicks,M.impressions)}</td><td class="num">${dv(M.spend,M.clicks)}</td><td class="num sv-l">${won(M.purchases)}</td><td class="num">${won(M.value)}</td><td class="num">${f2(M.value/M.spend)}</td><td class="num sv-l">${won(dayRows.reduce((a,d)=>a+d.net,0))}</td><td class="num">${pc(M.spend,dayRows.reduce((a,d)=>a+d.net,0))}</td></tr></tfoot>
+      <tfoot><tr><td>합계</td><td class="num">${won(D.spend)}</td><td class="num">${won(D.impressions)}</td><td class="num">${won(D.clicks)}</td><td class="num">${pc(D.clicks,D.impressions)}</td><td class="num">${dv(D.spend,D.clicks)}</td><td class="num sv-l">${won(D.purchases)}</td><td class="num">${won(D.value)}</td><td class="num">${f2(D.value/D.spend)}</td><td class="num sv-l">${adCh==='-'?'—':won(dNet)}</td><td class="num">${adCh==='-'?'—':pc(D.spend,dNet)}</td></tr></tfoot>
     </table></div>
-    <div class="dt__note">메타 구매·구매액은 메타가 집계한 값이라 실제 주문과 다를 수 있어요 · 순매출은 매출·손익 탭에 입력한 값 · 광고 데이터는 매일 자동으로 들어와요</div>
+    <div class="dt__note">${adCh&&adCh!=='-'?`${esc(adCh)} 채널로 지정한 캠페인만 · 순매출은 ${esc(adCh)} 순매출 · `:''}캠페인 채널은 위 '캠페인별' 표에서 바꿔요 · 메타 구매·구매액은 메타가 집계한 값이라 실제 주문과 다를 수 있어요 · 순매출은 매출·손익 탭에 입력한 값</div>
   </section>
   </section>`;
 }
@@ -6440,6 +6483,8 @@ function applyConfig(res){
   }
   const iraw=find('inquiries')?.properties['값']?.rich_text?.[0]?.plain_text;
   if(iraw){ try{ DB.settings.inq=JSON.parse(iraw); }catch(e){} }
+  const araw=(find('adch')?.properties['값']?.rich_text||[]).map(t=>t.plain_text).join('');
+  if(araw){ try{ const o=JSON.parse(araw); if(o&&typeof o==='object') DB.settings.adch=o; }catch(e){} }
 }
 async function pullBrands(strict){
   const s=DB.settings; const dbId=s.db&&s.db.config;
@@ -6765,6 +6810,9 @@ function bind(){
     };
     el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-day]')]; const i=all.indexOf(el), cols=4; el.blur(); setTimeout(()=>{ const nx=document.querySelectorAll('[data-day]')[i+cols]; if(nx) nx.focus(); },30); } };
   });
+  /* 광고: 일별 표 채널 버튼, 캠페인 채널 지정 */
+  document.querySelectorAll('[data-adchseg]').forEach(el=>el.onclick=e=>{ if(e.target.closest('select')) return; UI.adCh=el.dataset.adchseg; saveUI(); render(); });
+  document.querySelectorAll('[data-adch]').forEach(el=>el.onchange=()=>{ const a=DB.settings.adch=DB.settings.adch||{}; (a[UI.brand]=a[UI.brand]||{})[el.dataset.adch]=el.value; saveSnap(); render(); pushAdCh(); });
   /* 취소 · 환불 사유 */
   document.querySelectorAll('[data-why]').forEach(el=>{
     el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.why); if(!r) return; const f=el.dataset.f==='refundWhy'?'refundWhy':'cancelWhy'; r[f]=String(el.value||'').trim(); r.dirty=true; save(); };
