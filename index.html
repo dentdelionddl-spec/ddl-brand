@@ -2866,6 +2866,27 @@ html:root body .mc:not(.mc--task) .mc__tag{background:color-mix(in srgb,var(--c)
 #view .ad-chsel.is-none{color:var(--alert);border-color:var(--alert)}
 #view .ad-chsum{margin-bottom:14px}
 #view .ad-chsum tbody tr{cursor:pointer}
+/* 광고 일별 표: 매출 일별 표(sv-grid)와 같은 틀 + 묶음 머리줄 */
+#view .ad-sub{display:flex;align-items:baseline;gap:8px;padding:18px 14px 8px;font-size:12px;font-weight:700;letter-spacing:-.01em;color:var(--ink)}
+#view .ad-sub em{font-style:normal;font-weight:400;color:#9A9EA6;font-size:11.5px}
+#view .card__hd + .ad-sub{padding-top:4px}
+#view .ad-chsum{margin-bottom:6px}
+#view .dt.sv-grid.ad-grid thead tr:first-child th.sv-ch{text-align:left !important}
+#view .dt.sv-grid.ad-grid thead th.sv-ch small{font-weight:400;color:#9A9EA6;font-size:11px;margin-left:4px}
+#view .dt.sv-grid.ad-grid thead th.ad-c0h{vertical-align:bottom;text-align:left;font-size:10.5px !important;letter-spacing:.04em;color:#9A9EA6 !important;font-weight:500;padding:7px 12px 7px 14px !important;border-bottom:1px solid rgba(26,29,35,.1) !important}
+#view .dt.sv-grid.ad-grid tr.sv-sub th.sv-l{border-left:1px solid rgba(26,29,35,.1) !important}
+#view .dt.sv-grid.ad-grid td.ad-mut{color:#8A8F98;font-weight:400}
+#view .dt.sv-grid.ad-grid td.ad-name{font-weight:600;padding-left:14px !important;white-space:nowrap}
+#view .dt.sv-grid.ad-grid tr.is-off td{color:#B5B8BE}
+#view .dt.sv-grid.ad-grid td.num{padding:9px 12px !important}
+#view .dt.sv-grid.ad-grid td.num b{font-weight:600}
+#view .dt.sv-grid.ad-grid tfoot td.num{padding:12px 12px !important}
+@media(min-width:761px){
+  html body #view table.dt.sv-grid.ad-grid{table-layout:fixed !important;width:100% !important;min-width:0 !important}
+  html body #view table.dt.sv-grid.ad-grid col.ad-c0{width:104px}
+  html body #view table.dt.sv-grid.ad-grid td.num,html body #view table.dt.sv-grid.ad-grid tr.sv-sub th{width:auto !important;min-width:0 !important;max-width:none !important}
+  html body #view table.dt.sv-grid.ad-grid td:first-child,html body #view table.dt.sv-grid.ad-grid th:first-child{width:104px !important;min-width:104px !important}
+}
 .ad-none{text-align:center;color:var(--mut);padding:18px 0}
 .ad-spend{position:relative}
 .ad-bar{display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--line2,#eceef1);margin-right:8px;vertical-align:middle;overflow:hidden}
@@ -5259,22 +5280,32 @@ function adsView(){
   <section class="card sv-card">
     <div class="card__hd"><h3>일별 광고비 · 성과</h3>
       <div class="pv-seg sv-chseg">${[['','전체'],...chs.map(ch=>[ch,ch]),...(hasNone?[['-','미지정']]:[])].map(([v,l])=>`<button type="button" class="${adCh===v?'is-on':''}" data-adchseg="${esc(v)}">${esc(l)}</button>`).join('')}</div>
-      <span class="eyebrow">${dDays}일 집행</span><span class="eyebrow" style="margin-left:auto">${stamp?`마지막 수집 ${stamp}`:''}</span></div>
-    ${adCh===''?`<table class="dt ad-tbl ad-chsum">
-      <thead><tr><th>채널</th><th class="num">광고비</th><th class="num">광고비 몫</th><th class="num">메타 구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l">순매출</th><th class="num">광고비 비중</th><th class="num">매출 효율</th></tr></thead>
-      <tbody>${chSum.map(c=>`<tr class="dt__click" data-adchseg="${esc(c.ch)}"><td><b>${esc(c.label)}</b></td><td class="num"><b>${won(c.spend)}</b></td><td class="num">${pc(c.spend,M.spend)}</td><td class="num">${won(c.purchases)}</td><td class="num">${won(c.value)}</td><td class="num">${f2(c.value/c.spend)}</td><td class="num sv-l">${c.ch==='-'?'—':won(c.net)}</td><td class="num">${c.ch==='-'?'—':pc(c.spend,c.net)}</td><td class="num">${c.ch==='-'?'—':f2(c.net/c.spend)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>합계</td><td class="num">${won(M.spend)}</td><td class="num">${M.spend?'100%':'—'}</td><td class="num">${won(M.purchases)}</td><td class="num">${won(M.value)}</td><td class="num">${f2(M.value/M.spend)}</td><td class="num sv-l">${won(net)}</td><td class="num">${pc(M.spend,net)}</td><td class="num">${f2(net/M.spend)}</td></tr></tfoot>
-    </table>`:''}
-    <div class="sv-gridwrap"><table class="dt sv-grid ad-day">
-      <thead><tr><th>날짜</th><th class="num">광고비</th><th class="num">노출</th><th class="num">클릭</th><th class="num">CTR</th><th class="num">CPC</th><th class="num sv-l">메타 구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l">순매출</th><th class="num">광고비 비중</th></tr></thead>
+      <span class="eyebrow" style="margin-left:auto">${dDays}일 집행${stamp?` · 마지막 수집 ${stamp}`:''}</span></div>
+    ${adCh===''?`<div class="ad-sub">채널별 정리 <em>줄을 누르면 그 채널 일별로</em></div>
+    <div class="sv-gridwrap"><table class="dt sv-grid ad-grid ad-chsum">
+      <colgroup><col class="ad-c0"><col><col><col><col><col><col><col><col></colgroup>
+      <thead><tr><th rowspan="2" class="ad-c0h">채널</th><th colspan="2" class="sv-ch sv-l">광고</th><th colspan="3" class="sv-ch sv-l">메타 성과</th><th colspan="3" class="sv-ch sv-l sv-tot">매출 대비</th></tr>
+        <tr class="sv-sub"><th class="num sv-l">광고비</th><th class="num">광고비 몫</th><th class="num sv-l">구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l sv-tot">순매출</th><th class="num sv-tot">광고비 비중</th><th class="num sv-tot">매출 효율</th></tr></thead>
+      <tbody>${chSum.map(c=>{ const on=c.spend||c.impressions, x=c.ch==='-';
+        return `<tr class="dt__click ${on?'':'is-off'}" data-adchseg="${esc(c.ch)}"><td class="ad-name">${esc(c.label)}</td>
+        <td class="num sv-l"><b>${on?won(c.spend):''}</b></td><td class="num ad-mut">${on?pc(c.spend,M.spend):''}</td>
+        <td class="num sv-l ad-mut">${on?won(c.purchases):''}</td><td class="num">${on?won(c.value):''}</td><td class="num"><b>${on&&c.value?f2(c.value/c.spend):''}</b></td>
+        <td class="num sv-l sv-tot">${x?'—':c.net?won(c.net):''}</td><td class="num sv-tot">${!x&&on&&c.net?pc(c.spend,c.net):''}</td><td class="num sv-tot"><b>${!x&&on&&c.net?f2(c.net/c.spend):''}</b></td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num sv-l">${won(M.spend)}</td><td class="num ad-mut">${M.spend?'100%':''}</td><td class="num sv-l">${won(M.purchases)}</td><td class="num">${won(M.value)}</td><td class="num">${f2(M.value/M.spend)}</td><td class="num sv-l sv-tot">${won(net)}</td><td class="num sv-tot">${pc(M.spend,net)}</td><td class="num sv-tot">${f2(net/M.spend)}</td></tr></tfoot>
+    </table></div>
+    <div class="ad-sub">일별</div>`:''}
+    <div class="sv-gridwrap"><table class="dt sv-grid ad-grid ad-day">
+      <colgroup><col class="ad-c0"><col><col><col><col><col><col><col><col><col><col></colgroup>
+      <thead><tr><th rowspan="2" class="ad-c0h">날짜</th><th colspan="5" class="sv-ch sv-l">광고${adCh&&adCh!=='-'?` <small>${esc(adCh)} 캠페인</small>`:adCh==='-'?' <small>미지정 캠페인</small>':''}</th><th colspan="3" class="sv-ch sv-l">메타 성과</th><th colspan="2" class="sv-ch sv-l sv-tot">매출 대비${adCh&&adCh!=='-'?` <small>${esc(adCh)}</small>`:''}</th></tr>
+        <tr class="sv-sub"><th class="num sv-l">광고비</th><th class="num">노출</th><th class="num">클릭</th><th class="num">CTR</th><th class="num">CPC</th><th class="num sv-l">구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l sv-tot">순매출</th><th class="num sv-tot">광고비 비중</th></tr></thead>
       <tbody>${dayRows.map(d=>{ const w=wd(d.ds), has=d.spend||d.impressions;
         return `<tr class="${d.ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(d.ds.slice(5,7))}/${Number(d.ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
-          <td class="num ad-spend">${has?`<span class="ad-bar"><i style="width:${d.spend/smax*100}%"></i></span><b>${won(d.spend)}</b>`:''}</td>
-          <td class="num">${has?won(d.impressions):''}</td><td class="num">${has?won(d.clicks):''}</td>
-          <td class="num">${has?pc(d.clicks,d.impressions):''}</td><td class="num">${has?dv(d.spend,d.clicks):''}</td>
-          <td class="num sv-l">${has?won(d.purchases):''}</td><td class="num">${has?won(d.value):''}</td><td class="num">${has?`<b>${f2(d.value/d.spend)}</b>`:''}</td>
-          <td class="num sv-l">${d.net?won(d.net):''}</td><td class="num">${has&&d.net?pc(d.spend,d.net):''}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td>합계</td><td class="num">${won(D.spend)}</td><td class="num">${won(D.impressions)}</td><td class="num">${won(D.clicks)}</td><td class="num">${pc(D.clicks,D.impressions)}</td><td class="num">${dv(D.spend,D.clicks)}</td><td class="num sv-l">${won(D.purchases)}</td><td class="num">${won(D.value)}</td><td class="num">${f2(D.value/D.spend)}</td><td class="num sv-l">${adCh==='-'?'—':won(dNet)}</td><td class="num">${adCh==='-'?'—':pc(D.spend,dNet)}</td></tr></tfoot>
+          <td class="num sv-l"><b>${has?won(d.spend):''}</b></td>
+          <td class="num ad-mut">${has?won(d.impressions):''}</td><td class="num ad-mut">${has?won(d.clicks):''}</td>
+          <td class="num ad-mut">${has?pc(d.clicks,d.impressions):''}</td><td class="num ad-mut">${has&&d.clicks?dv(d.spend,d.clicks):''}</td>
+          <td class="num sv-l">${has&&d.purchases?won(d.purchases):''}</td><td class="num">${has&&d.value?won(d.value):''}</td><td class="num"><b>${has&&d.value?f2(d.value/d.spend):''}</b></td>
+          <td class="num sv-l sv-tot">${d.net?won(d.net):''}</td><td class="num sv-tot">${has&&d.net?pc(d.spend,d.net):''}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num sv-l">${won(D.spend)}</td><td class="num ad-mut">${won(D.impressions)}</td><td class="num ad-mut">${won(D.clicks)}</td><td class="num ad-mut">${pc(D.clicks,D.impressions)}</td><td class="num ad-mut">${dv(D.spend,D.clicks)}</td><td class="num sv-l">${won(D.purchases)}</td><td class="num">${won(D.value)}</td><td class="num">${f2(D.value/D.spend)}</td><td class="num sv-l sv-tot">${adCh==='-'?'—':won(dNet)}</td><td class="num sv-tot">${adCh==='-'?'—':pc(D.spend,dNet)}</td></tr></tfoot>
     </table></div>
     <div class="dt__note">${adCh&&adCh!=='-'?`${esc(adCh)} 채널로 지정한 캠페인만 · 순매출은 ${esc(adCh)} 순매출 · `:''}캠페인 채널은 위 '캠페인별' 표에서 바꿔요 · 메타 구매·구매액은 메타가 집계한 값이라 실제 주문과 다를 수 있어요 · 순매출은 매출·손익 탭에 입력한 값</div>
   </section>
