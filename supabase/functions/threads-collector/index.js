@@ -20,8 +20,20 @@ Deno.serve(async (req) => {
     const result = await runJob(job, {
       env: envObject(),
       now: new Date(),
+      mode: body.mode,
+      brand: body.brand,
+      since: body.since,
     });
-    return json({ ok: result.ok !== false, job, status: result.status || 'ok', posts: result.posts || 0, brands: result.brands || 0 });
+    const payload = {
+      ok: result.ok !== false,
+      job: result.job || job,
+      status: result.status || 'ok',
+      posts: result.posts || 0,
+      brands: result.brands || 0,
+    };
+    if (Array.isArray(result.lines)) payload.lines = result.lines;
+    if (Object.prototype.hasOwnProperty.call(result, 'since')) payload.since = result.since;
+    return json(payload);
   } catch (error) {
     return json({ ok: false, message: String(error?.message || error).slice(0, 300) }, 500);
   }

@@ -6,9 +6,11 @@ import {
   COLLECTOR_BRANDS,
   INSIGHT_PAUSE_MS,
   POST_METRICS,
+  accountMatches,
   accountWindowFor,
   activeBrands,
   buildPostSnapshot,
+  collectPlan,
   decideTokenRefresh,
   explicitT2,
   fingerprint,
@@ -17,31 +19,39 @@ import {
   performancePatch,
   redactSecrets,
   seoulDate,
-  sinceDate,
 } from '../../../lib/threads-collector.js';
 
 const BASE = 'https://graph.threads.net/v1.0';
 const POST_FIELDS = 'id,text,timestamp,permalink,media_type,is_quote_post';
 const INSIGHT_METRICS = POST_METRICS.join(',');
 
-export async function runJob(job, ctx) {
+export async function runJob(job, ctx = {}) {
   const now = ctx.now || new Date();
+  const plan = collectPlan({ job, mode: ctx.mode, brand: ctx.brand, since: ctx.since }, now);
+  if (plan.error) throw new Error(plan.error);
   const db = ctx.db || createRestDb(ctx);
   const api = ctx.api || createThreadsApi(ctx);
   const started = now.toISOString();
-  if (job === 'token_refresh') return refreshTokens({ db, api, now, started });
-  if (job === 'metrics' || job === 'archive') return collect({ job, db, api, now, started, withAccount: job === 'archive' });
-  throw new Error('모르는 job: ' + job);
+  if (plan.job === 'token_refresh') return refreshTokens({ db, api, now, started });
+  return collect({
+    job: plan.job,
+    db,
+    api,
+    now,
+    started,
+    withAccount: plan.withAccount,
+    since: plan.since,
+    brands: plan.brands,
+  });
 }
 
-async function collect({ job, db, api, now, started, withAccount }) {
-  const since = sinceDate(now);
+async function collect({ job, db, api, now, started, withAccount, since, brands }) {
   const lines = [];
   let posts = 0;
-  let brands = 0;
+  let brandCount = 0;
   let warnings = 0;
   const secrets = [];
-  for (const brand of activeBrands(now)) {
+  for (const brand of brands) {
     const token = await tokenFor(db, brand);
     // No secret yet: skip this brand. Do not mark the run failed.
     if (!token) {
@@ -50,7 +60,12 @@ async function collect({ job, db, api, now, started, withAccount }) {
     }
     secrets.push(token);
     try {
-      const list = await api.fetchPosts(token, since);
+      if (job === 'backfill') {
+        const me = await api.me(token);
+        const check = accountMatches(brand, me);
+        if (!check.ok) throw new Error(check.error);
+      }
+      const list = await api.fetchPosts(token, since || undefined);
       await api.attachInsights(list, token);
       const account = withAccount ? await api.fetchAccountInsights(token, 'followers_count').catch((error) => {
         warnings += 1;
@@ -105,7 +120,7 @@ async function collect({ job, db, api, now, started, withAccount }) {
           profile_views: account.metrics?.views ?? null,
         } : null,
       });
-      brands += 1;
+      brandCount += 1;
       posts += list.length;
       lines.push(`${brand.name}: ${list.length}건`);
     } catch (error) {
@@ -120,12 +135,12 @@ async function collect({ job, db, api, now, started, withAccount }) {
     started_at: started,
     finished_at: new Date().toISOString(),
     posts,
-    brands,
+    brands: brandCount,
     error: warnings ? lines.filter((line) => line.includes(':') && !line.endsWith('건')).join(' | ').slice(0, 500) : '',
     detail: { since, lines, attribution: ACCOUNT_ATTRIBUTION },
   };
   await db.insertRun(run);
-  return { ok: status === 'ok', ...run, detail: undefined, lines };
+  return { ok: status === 'ok', ...run, detail: undefined, lines, since };
 }
 
 async function refreshTokens({ db, api, now, started }) {
@@ -248,9 +263,11 @@ export function createThreadsApi(ctx) {
     },
     async fetchPosts(token, since) {
       const posts = [];
+      const seen = new Set();
       let url = `${BASE}/me/threads?fields=${POST_FIELDS}&limit=100&access_token=${encodeURIComponent(token)}`;
       if (since) url += `&since=${encodeURIComponent(since)}`;
-      while (url) {
+      while (url && !seen.has(url)) {
+        seen.add(url);
         const page = await getJson(url, 'posts');
         posts.push(...(page.data || []));
         url = page.paging?.next || '';
@@ -358,16 +375,23 @@ export function createRestDb(ctx) {
     },
     async readMetrics(brand, postIds) {
       if (!postIds?.length) return [];
-      const rows = await rest('threads_post_metrics_read', {
-        query: {
-          select: 'post_id,collected_at,views,likes,replies,reposts,quotes,shares,extra',
-          brand: `eq.${brand}`,
-          post_id: `in.(${postIds.join(',')})`,
-          order: 'collected_at.asc',
-          limit: 10000,
-        },
-      }).catch(() => []);
-      return Array.isArray(rows) ? rows : [];
+      const ids = [...new Set(postIds.map((id) => String(id)).filter(Boolean))];
+      const out = [];
+      const size = 80;
+      for (let i = 0; i < ids.length; i += size) {
+        const chunk = ids.slice(i, i + size);
+        const rows = await rest('threads_post_metrics_read', {
+          query: {
+            select: 'post_id,collected_at,views,likes,replies,reposts,quotes,shares,extra',
+            brand: `eq.${brand}`,
+            post_id: `in.(${chunk.join(',')})`,
+            order: 'collected_at.asc',
+            limit: 10000,
+          },
+        }).catch(() => []);
+        if (Array.isArray(rows)) out.push(...rows);
+      }
+      return out;
     },
     async readAccountSnapshots(brand) {
       const rows = await rest('threads_account_snapshots', {

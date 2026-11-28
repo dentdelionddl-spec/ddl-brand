@@ -15,14 +15,16 @@ import {
 } from '../lib/threads-performance.js';
 import {
   COLLECTOR_BRANDS,
+  accountMatches,
   activeBrands,
   buildPostSnapshot,
+  collectPlan,
   decideTokenRefresh,
   fingerprint,
   redactSecrets,
   sinceDate,
 } from '../lib/threads-collector.js';
-import { runJob } from '../supabase/functions/threads-collector/job.js';
+import { createThreadsApi, runJob } from '../supabase/functions/threads-collector/job.js';
 import handler from '../api/threads-performance.js';
 import { resetAuthCache } from '../api/notion.js';
 
@@ -91,6 +93,12 @@ test('brand labels and screen filters follow the source brand field', () => {
   assert.equal(ddl.brandLabel, 'DDL');
   assert.equal(rowMatchesBrand(ddl, { id: 'ddl', name: 'DDL', ko: '팀 디디엘' }), true);
   assert.equal(rowMatchesBrand(ddl, { id: 'aube', name: 'AUBE SEOUL', ko: '오브서울' }), false);
+  assert.equal(rowMatchesBrand({ brand: 'sh.tribe', brandLabel: 'sh.tribe' }, { id: 'ddl', name: 'DDL' }), true);
+  assert.equal(rowMatchesBrand({ brand: '29170442582627351' }, { id: 'ddl' }), true);
+  assert.equal(rowMatchesBrand({ brand: 'sh.tribe' }, { id: 'vivicate', name: 'VIVICATE' }), false);
+  assert.equal(rowMatchesBrand({ brand: '_vivicate' }, { id: 'vivicate', name: 'VIVICATE', ko: '비비케이트' }), true);
+  assert.equal(rowMatchesBrand({ brand: '28683154111385120' }, { id: 'vivicate' }), true);
+  assert.equal(rowMatchesBrand({ brand: '_vivicate' }, { id: 'aube', name: 'AUBE SEOUL' }), false);
 });
 
 test('cumulative snapshot overrides latest metrics and keeps the series', () => {
@@ -300,6 +308,16 @@ test('collector keeps arikiv off, refreshes tokens before 14 days, and writes po
     ],
   );
   assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'arikiv').enabled, false);
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'ddl').threadsUsername, 'sh.tribe');
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'ddl').threadsUserId, '29170442582627351');
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'vivicate').threadsUsername, '_vivicate');
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'vivicate').threadsUserId, '28683154111385120');
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'aube-seoul').threadsUserId, undefined);
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'missingman').threadsUsername, undefined);
+  const archivePlan = collectPlan({ job: 'archive' }, new Date('2026-11-28T00:00:00Z'));
+  assert.equal(archivePlan.since, '2026-10-27');
+  assert.deepEqual(archivePlan.brands.map((brand) => brand.name), ['aube-seoul', 'missingman', 'vivicate', 'ddl']);
+  assert.equal(collectPlan({ job: 'metrics' }, new Date('2026-11-28T00:00:00Z')).withAccount, false);
   assert.equal(sinceDate(new Date('2026-11-28T00:00:00Z')), '2026-10-27');
   const now = new Date('2026-11-28T00:00:00Z');
   const fresh = decideTokenRefresh({ name: 'aube-seoul' }, 'token-a', now, {
@@ -351,8 +369,12 @@ test('collector keeps arikiv off, refreshes tokens before 14 days, and writes po
   assert.equal(built.ms.t1.s, 'c');
   assert.equal(built.latest.m.v, 12);
 
-  const source = fs.readFileSync(new URL('../supabase/functions/threads-collector/index.js', import.meta.url), 'utf8')
+  const indexSource = fs.readFileSync(new URL('../supabase/functions/threads-collector/index.js', import.meta.url), 'utf8');
+  const source = indexSource
     + fs.readFileSync(new URL('../supabase/functions/threads-collector/job.js', import.meta.url), 'utf8');
+  assert.match(indexSource, /mode: body\.mode/);
+  assert.match(indexSource, /brand: body\.brand/);
+  assert.match(indexSource, /since: body\.since/);
   for (const banned of ['threads_publish', 'publish_container', 'create_container', 'reply_to_id']) {
     assert.equal(source.includes(banned), false, banned);
   }
@@ -431,6 +453,182 @@ test('a brand whose token secret is missing is skipped and the run still succeed
   assert.equal(refresh.lines.some((line) => line.startsWith('미싱맨:') && !line.includes('토큰 없음')), true);
 });
 
+test('ddl and vivicate analysis windows keep only that account', async () => {
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
+  resetAuthCache();
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/rest/v1/threads_collector_runs')) return { ok: true, status: 200, async text() { return '[]'; } };
+    if (u.includes('/rest/v1/threads_performance')) {
+      return { ok: true, status: 200, async text() { return JSON.stringify([
+        performanceRow('AUBE SEOUL', '11111111-1111-4111-8111-111111111111', 200),
+        performanceRow('DDL', '33333333-3333-4333-8333-333333333333', 80),
+        performanceRow('sh.tribe', '34343434-3434-4434-8434-343434343434', 7),
+        performanceRow('VIVICATE', '44444444-4444-4444-8444-444444444444', 15),
+        performanceRow('_vivicate', '45454545-4545-4454-8454-454545454545', 4),
+      ]); } };
+    }
+    return { ok: true, status: 200, async text() { return '[]'; } };
+  };
+  const ddl = resMock();
+  await handler({ method: 'POST', headers: TEAM, body: { brandId: 'ddl', brandName: 'DDL', brandKo: '팀 디디엘' } }, ddl);
+  assert.equal(ddl.body.brandLabel, 'DDL');
+  assert.deepEqual(ddl.body.rows.map((row) => row.brand), ['DDL', 'sh.tribe']);
+  assert.equal(ddl.body.summary.posts, 2);
+  const vivicate = resMock();
+  await handler({ method: 'POST', headers: TEAM, body: { brandId: 'vivicate', brandName: 'VIVICATE', brandKo: '비비케이트' } }, vivicate);
+  assert.equal(vivicate.body.brandLabel, '비비케이트');
+  assert.deepEqual(vivicate.body.rows.map((row) => row.brand), ['VIVICATE', '_vivicate']);
+  const aube = resMock();
+  await handler({ method: 'POST', headers: TEAM, body: { brandId: 'aube', brandName: 'AUBE SEOUL', brandKo: '오브서울' } }, aube);
+  assert.deepEqual(aube.body.rows.map((row) => row.brand), ['AUBE SEOUL']);
+});
+
+test('backfill reads one account to the end of pagination and leaves the 32-day archive alone', async () => {
+  const now = new Date('2026-11-28T00:00:00Z');
+  assert.equal(collectPlan({ mode: 'backfill', brand: 'ddl' }, now).since, null);
+  assert.deepEqual(collectPlan({ mode: 'backfill', brand: 'ddl' }, now).brands.map((brand) => brand.name), ['ddl']);
+  assert.equal(collectPlan({ job: 'backfill', brand: 'vivicate', since: '2024-03-01T00:00:00Z' }, now).since, '2024-03-01');
+  assert.match(collectPlan({ mode: 'backfill' }, now).error, /brand/);
+  assert.match(collectPlan({ mode: 'backfill', brand: 'arikiv' }, now).error, /꺼져/);
+  assert.match(collectPlan({ mode: 'backfill', brand: 'nope' }, now).error, /모르는/);
+  assert.match(collectPlan({ mode: 'backfill', brand: 'ddl', since: 'yesterday' }, now).error, /since/);
+  assert.equal(accountMatches(
+    COLLECTOR_BRANDS.find((brand) => brand.name === 'ddl'),
+    { id: '29170442582627351', username: 'sh.tribe' },
+  ).ok, true);
+  assert.equal(accountMatches(
+    COLLECTOR_BRANDS.find((brand) => brand.name === 'aube-seoul'),
+    { id: '1', username: 'other' },
+  ).ok, true);
+
+  const urls = [];
+  const page = async (url) => {
+    const u = String(url);
+    urls.push(u);
+    if (u.includes('after=cursor')) {
+      return { ok: true, status: 200, async text() { return JSON.stringify({ data: [{ id: 'old', text: '예전' }] }); } };
+    }
+    return { ok: true, status: 200, async text() { return JSON.stringify({
+      data: [{ id: 'new', text: '최근' }],
+      paging: { next: 'https://graph.threads.net/v1.0/me/threads?after=cursor' },
+    }); } };
+  };
+  const posts = await createThreadsApi({ fetchImpl: page, pauseMs: 0 }).fetchPosts('tok');
+  assert.deepEqual(posts.map((post) => post.id), ['new', 'old']);
+  assert.equal(urls[0].includes('since='), false);
+  assert.equal(urls.length, 2);
+  const bounded = [];
+  await createThreadsApi({
+    fetchImpl: async (url) => { bounded.push(String(url)); return { ok: true, status: 200, async text() { return '{"data":[]}'; } }; },
+    pauseMs: 0,
+  }).fetchPosts('tok', '2026-10-27');
+  assert.equal(bounded[0].includes('since=2026-10-27'), true);
+  let loops = 0;
+  const paged = await createThreadsApi({
+    fetchImpl: async () => {
+      loops += 1;
+      return { ok: true, status: 200, async text() { return JSON.stringify({ data: [{ id: 'x' }], paging: { next: 'https://graph.threads.net/v1.0/loop' } }); } };
+    },
+    pauseMs: 0,
+  }).fetchPosts('tok');
+  assert.equal(loops, 2);
+  assert.equal(paged.length, 2);
+
+  const applied = [];
+  const calls = [];
+  const db = {
+    async readToken(name) { return name === 'ddl' ? 'token-ddl' : null; },
+    async readMetrics() { return []; },
+    async readAccountSnapshots() { return []; },
+    async apply(payload) { applied.push(payload); },
+    async insertRun() {},
+  };
+  const api = {
+    async me() { return { id: '29170442582627351', username: 'sh.tribe' }; },
+    async fetchPosts(token, since) {
+      calls.push({ token, since });
+      return [{ id: 'd1', text: '과거 글', timestamp: '2024-01-15T00:00:00Z', permalink: 'https://www.threads.com/@sh.tribe/post/1', media_type: 'TEXT' }];
+    },
+    async attachInsights(list) {
+      list[0].views = 9; list[0].likes = 1; list[0].replies = 0; list[0].reposts = 0; list[0].quotes = 0; list[0].shares = 0;
+    },
+    async fetchAccountInsights() { return { metrics: { followers_count: 10, views: 3 } }; },
+  };
+  const filled = await runJob('archive', { db, api, now, mode: 'backfill', brand: 'ddl', pauseMs: 0 });
+  assert.equal(filled.ok, true);
+  assert.equal(filled.job, 'backfill');
+  assert.equal(filled.posts, 1);
+  assert.equal(filled.brands, 1);
+  assert.equal(filled.since, null);
+  assert.deepEqual(calls, [{ token: 'token-ddl', since: undefined }]);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].brand, 'ddl');
+  assert.equal(applied[0].posts[0].post_id, 'd1');
+  assert.equal(applied[0].performance[0]['브랜드'], 'DDL');
+  assert.equal(applied[0].performance[0]['조회수'], 9);
+  assert.equal(applied[0].performance[0]['인사이트_귀속'], undefined);
+  assert.equal(applied[0].account.followers_count, 10);
+  assert.equal(JSON.stringify(filled).includes('token-ddl'), false);
+
+  applied.length = 0;
+  calls.length = 0;
+  const wrong = await runJob('', {
+    db,
+    api: { ...api, async me() { return { id: '1', username: 'other' }; } },
+    now,
+    mode: 'backfill',
+    brand: 'ddl',
+  });
+  assert.equal(wrong.ok, false);
+  assert.equal(applied.length, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(JSON.stringify(wrong).includes('token-ddl'), false);
+
+  const missing = await runJob('', {
+    db: { ...db, async readToken() { return null; } },
+    api,
+    now,
+    mode: 'backfill',
+    brand: 'vivicate',
+  });
+  assert.equal(missing.ok, true);
+  assert.equal(missing.posts, 0);
+  assert.equal(missing.lines.includes('vivicate: 토큰 없음'), true);
+
+  const boundedCalls = [];
+  await runJob('', {
+    db: { ...db, async readToken() { return 'token-vivi'; } },
+    api: {
+      ...api,
+      async me() { return { id: '28683154111385120', username: '_vivicate' }; },
+      async fetchPosts(_token, since) { boundedCalls.push(since); return []; },
+      async attachInsights() {},
+    },
+    now,
+    mode: 'backfill',
+    brand: 'vivicate',
+    since: '2024-03-01',
+  });
+  assert.deepEqual(boundedCalls, ['2024-03-01']);
+
+  const archiveSince = [];
+  let meCalls = 0;
+  await runJob('archive', {
+    db: { ...db, async readToken() { return 'token-any'; } },
+    api: {
+      async me() { meCalls += 1; return { id: '1', username: 'other' }; },
+      async fetchPosts(_token, since) { archiveSince.push(since); return []; },
+      async attachInsights() {},
+      async fetchAccountInsights() { return { metrics: {} }; },
+    },
+    now,
+  });
+  assert.deepEqual(archiveSince, ['2026-10-27', '2026-10-27', '2026-10-27', '2026-10-27']);
+  assert.equal(meCalls, 0);
+});
+
 test('the analysis page does not add a sync control or put performance rows in the boot cache', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /마지막 수집/);
@@ -438,6 +636,9 @@ test('the analysis page does not add a sync control or put performance rows in t
   assert.match(html, /글당 중앙값 조회수/);
   assert.match(html, /좋아요\+답글/);
   assert.match(html, /api\/threads-performance/);
+  assert.match(html, /vivicate:\{label:'비비케이트'\}/);
+  assert.match(html, /ddl:\{label:'DDL'\}/);
+  assert.equal(html.split('function statsView').length, 2);
   assert.equal(html.includes('THREADS_DASHBOARD_ACCESS_KEY'), false);
   assert.equal(html.includes('노션에서 동기화'), false);
   assert.match(html, /SNAP_ARR=\['contents'/);
