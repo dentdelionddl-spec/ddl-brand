@@ -5218,6 +5218,7 @@ function salesView(){
     <div class="sv-gridwrap">${svCh?(()=>{ const ch=svCh, recs=dailyOf(b.id,ym).filter(d=>d.channel===ch), sm=f=>recs.reduce((a,d)=>a+Number(d[f]||0),0);
       const cell=(v,ds,f,cls)=>`<td class="num ${cls||''}"><input class="numin${f==='cost'?' sv-cost':''}${f==='refund'?' sv-ref':''}" type="text" inputmode="numeric" value="${v?won(v):''}" data-day="${ds}" data-ch="${esc(ch)}" data-f="${f}" /></td>`;
       return `<table class="dt sv-grid sv-one">
+        <colgroup><col style="width:92px"><col><col><col><col></colgroup>
         <thead><tr><th>날짜</th><th class="num">매출</th><th class="num">주문 취소·환불</th><th class="num sv-l">순매출</th><th class="num sv-l">원가 <small>(순매출 기준)</small></th></tr></thead>
         <tbody>${days.map(ds=>{ const r=dayRec(b.id,ds,ch)||{}, w=wd(ds), net=netOf(r);
           return `<tr class="${ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(ds.slice(5,7))}/${Number(ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
