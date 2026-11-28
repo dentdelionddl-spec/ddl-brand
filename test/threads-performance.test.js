@@ -14,6 +14,7 @@ import {
   trendPosition,
 } from '../lib/threads-performance.js';
 import {
+  COLLECTOR_BRANDS,
   activeBrands,
   buildPostSnapshot,
   decideTokenRefresh,
@@ -76,6 +77,20 @@ test('brand labels and screen filters follow the source brand field', () => {
   });
   assert.equal(aube.brandLabel, '오브서울');
   assert.equal(rowMatchesBrand(aube, { id: 'aube', name: 'AUBE SEOUL' }), true);
+  const vivicate = parsePerformanceRow({
+    id: 'page-v',
+    properties: { 제목: title('글'), 브랜드: { select: { name: 'VIVICATE' } }, 조회수: num(8) },
+  });
+  assert.equal(vivicate.brandLabel, '비비케이트');
+  assert.equal(rowMatchesBrand(vivicate, { id: 'vivicate', name: 'VIVICATE', ko: '비비케이트' }), true);
+  assert.equal(rowMatchesBrand(vivicate, { id: 'ddl', name: 'DDL', ko: '팀 디디엘' }), false);
+  const ddl = parsePerformanceRow({
+    id: 'page-d',
+    properties: { 제목: title('글'), 브랜드: { select: { name: 'DDL' } }, 조회수: num(4) },
+  });
+  assert.equal(ddl.brandLabel, 'DDL');
+  assert.equal(rowMatchesBrand(ddl, { id: 'ddl', name: 'DDL', ko: '팀 디디엘' }), true);
+  assert.equal(rowMatchesBrand(ddl, { id: 'aube', name: 'AUBE SEOUL', ko: '오브서울' }), false);
 });
 
 test('cumulative snapshot overrides latest metrics and keeps the series', () => {
@@ -274,7 +289,17 @@ test('share link only receives that brand, and a collector log wins the stamp', 
 });
 
 test('collector keeps arikiv off, refreshes tokens before 14 days, and writes posts without publishing', async () => {
-  assert.deepEqual(activeBrands(new Date('2026-11-28T00:00:00Z')).map((brand) => brand.name), ['aube-seoul', 'missingman']);
+  assert.deepEqual(activeBrands(new Date('2026-11-28T00:00:00Z')).map((brand) => brand.name), ['aube-seoul', 'missingman', 'vivicate', 'ddl']);
+  assert.deepEqual(
+    COLLECTOR_BRANDS.filter((brand) => brand.enabled).map((brand) => [brand.name, brand.notionBrand, brand.uiLabel, brand.threadsTokenEnv]),
+    [
+      ['aube-seoul', 'AUBE SEOUL', '오브서울', 'THREADS_TOKEN_AUBE_SEOUL'],
+      ['missingman', '공장(용저우)', '미싱맨', 'THREADS_TOKEN_MISSINGMAN'],
+      ['vivicate', 'VIVICATE', '비비케이트', 'THREADS_TOKEN_VIVICATE'],
+      ['ddl', 'DDL', 'DDL', 'THREADS_TOKEN_DDL'],
+    ],
+  );
+  assert.equal(COLLECTOR_BRANDS.find((brand) => brand.name === 'arikiv').enabled, false);
   assert.equal(sinceDate(new Date('2026-11-28T00:00:00Z')), '2026-10-27');
   const now = new Date('2026-11-28T00:00:00Z');
   const fresh = decideTokenRefresh({ name: 'aube-seoul' }, 'token-a', now, {
@@ -307,10 +332,14 @@ test('collector keeps arikiv off, refreshes tokens before 14 days, and writes po
   };
   const result = await runJob('archive', { db, api, now, pauseMs: 0 });
   assert.equal(result.ok, true);
-  assert.equal(result.posts, 2);
-  assert.equal(applied.length, 2);
+  assert.equal(result.posts, 4);
+  assert.equal(applied.length, 4);
+  assert.equal(applied[0].brand, 'aube-seoul');
+  assert.equal(applied[1].brand, 'missingman');
   assert.equal(applied[0].performance[0]['브랜드'], 'AUBE SEOUL');
   assert.equal(applied[1].performance[0]['브랜드'], '공장(용저우)');
+  assert.equal(applied[2].performance[0]['브랜드'], 'VIVICATE');
+  assert.equal(applied[3].performance[0]['브랜드'], 'DDL');
   assert.equal(applied[0].performance[0]['조회수'], 12);
   assert.equal(applied[0].performance[0]['인사이트_귀속'], 'account_window_not_post_causal');
   assert.equal(JSON.stringify(result).includes('secret-token'), false);
@@ -331,6 +360,75 @@ test('collector keeps arikiv off, refreshes tokens before 14 days, and writes po
   assert.match(sql, /threads_collector_runs/);
   assert.match(sql, /revoke all on table public\.threads_token_store from public, anon, authenticated/i);
   assert.equal(sql.includes('grant select on table public.threads_token_store to anon'), false);
+  const readme = fs.readFileSync(new URL('../supabase/README.md', import.meta.url), 'utf8');
+  assert.match(readme, /THREADS_TOKEN_VIVICATE/);
+  assert.match(readme, /THREADS_TOKEN_DDL/);
+  assert.equal(/THREADS_TOKEN_[A-Z0-9_]+\s*=\s*\S+/.test(readme), false);
+});
+
+test('a brand whose token secret is missing is skipped and the run still succeeds', async () => {
+  const applied = [];
+  const seen = [];
+  const env = {
+    SUPABASE_URL: 'https://example.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test',
+    THREADS_TOKEN_AUBE_SEOUL: 'token-aube',
+    THREADS_TOKEN_MISSINGMAN: 'token-missingman',
+  };
+  const fetchImpl = async (url, opts = {}) => {
+    const u = String(url);
+    assert.equal(u.includes('token-aube') || u.includes('token-missingman'), false);
+    if (opts.method === 'POST' && u.includes('/rpc/threads_collector_apply')) {
+      applied.push(JSON.parse(opts.body).payload);
+    }
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      async text() { return opts.method === 'POST' ? 'null' : '[]'; },
+    };
+  };
+  const api = {
+    async fetchPosts(token) {
+      seen.push(token);
+      return [{ id: 'p1', text: '본문', timestamp: '2026-11-25T00:00:00Z', permalink: 'https://www.threads.com/p/1', media_type: 'TEXT' }];
+    },
+    async attachInsights(posts) {
+      posts[0].views = 12;
+      posts[0].likes = 1;
+      posts[0].replies = 0;
+      posts[0].reposts = 0;
+      posts[0].quotes = 0;
+      posts[0].shares = 0;
+    },
+    async fetchAccountInsights() { return { metrics: { followers_count: 110, views: 8 } }; },
+    async me() { return { id: 'acct' }; },
+    async refresh(token) { return { access_token: token, expires_in: 5184000 }; },
+  };
+  const now = new Date('2026-11-28T00:00:00Z');
+  const archive = await runJob('archive', { env, api, fetchImpl, now, pauseMs: 0 });
+  assert.equal(archive.ok, true);
+  assert.equal(archive.status, 'ok');
+  assert.equal(archive.posts, 2);
+  assert.equal(archive.brands, 2);
+  assert.deepEqual(seen, ['token-aube', 'token-missingman']);
+  assert.deepEqual(applied.map((item) => item.brand), ['aube-seoul', 'missingman']);
+  assert.equal(applied[0].performance[0]['브랜드'], 'AUBE SEOUL');
+  assert.equal(applied[1].performance[0]['브랜드'], '공장(용저우)');
+  assert.equal(archive.lines.includes('vivicate: 토큰 없음'), true);
+  assert.equal(archive.lines.includes('ddl: 토큰 없음'), true);
+  assert.equal(JSON.stringify(archive).includes('token-aube'), false);
+  assert.equal(archive.error || '', '');
+
+  seen.length = 0;
+  const refresh = await runJob('token_refresh', { env, api, fetchImpl, now, pauseMs: 0 });
+  assert.equal(refresh.ok, true);
+  assert.equal(refresh.status, 'ok');
+  assert.deepEqual(seen, []);
+  assert.equal(refresh.lines.includes('VIVICATE: 토큰 없음'), true);
+  assert.equal(refresh.lines.includes('DDL: 토큰 없음'), true);
+  assert.equal(refresh.lines.some((line) => line.startsWith('AUBE SEOUL:') && !line.includes('토큰 없음')), true);
+  assert.equal(refresh.lines.some((line) => line.startsWith('미싱맨:') && !line.includes('토큰 없음')), true);
 });
 
 test('the analysis page does not add a sync control or put performance rows in the boot cache', () => {

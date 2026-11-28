@@ -25,9 +25,11 @@ Edge Function 시크릿. 이름은 브랜드 설정의 `threads_token_env`와 �
 |---|---|
 | `THREADS_TOKEN_AUBE_SEOUL` | aube-seoul → 화면 브랜드 AUBE SEOUL / 오브서울 |
 | `THREADS_TOKEN_MISSINGMAN` | missingman → 화면 브랜드 공장 / 미싱맨 (`공장(용저우)`) |
+| `THREADS_TOKEN_VIVICATE` | vivicate → 화면 브랜드 VIVICATE / 비비케이트 |
+| `THREADS_TOKEN_DDL` | ddl → 화면 브랜드 DDL |
 | `THREADS_TOKEN_ARIKIV` | arikiv. 기본은 꺼져 있습니다. 다시 돌릴 때만 값을 넣고 `lib/threads-collector.js`의 `enabled`를 바꿉니다. |
 
-예전에 쓰던 환경변수 이름이 위와 다르면 코드의 `threadsTokenEnv`만 그 이름으로 고칩니다. 토큰 값 자체는 넣지 않습니다.
+예전에 쓰던 환경변수 이름이 위와 다르면 코드의 `threadsTokenEnv`만 그 이름으로 고칩니다. 토큰 값 자체는 넣지 않습니다. 시크릿이 아직 없는 브랜드는 그 실행에서 `토큰 없음`으로 건너뛰고, 나머지 브랜드는 그대로 수집합니다. 값이 없어도 함수가 실패하지 않습니다.
 
 함수가 토큰을 갱신하면 새 값은 `hermes.threads_token_store`에 저장하고, 다음 실행부터 그 값을 먼저 읽습니다. 최초 1회만 위 시크릿을 읽습니다.
 
@@ -63,5 +65,6 @@ supabase functions deploy threads-collector --no-verify-jwt
 관리자로 브랜드를 연 뒤 콘텐츠 → 분석.
 
 - AUBE SEOUL에는 오브서울 글만, 공장에는 미싱맨(`공장(용저우)`) 글만 나옵니다.
+- VIVICATE에는 비비케이트 글만, DDL에는 DDL 글만 나옵니다. 시크릿이 없으면 그 브랜드는 비어 있고, 위 두 브랜드 수집은 그대로입니다.
 - 마지막 수집이 하루보다 오래되면 그 사실을 화면 위에 적습니다.
 - 수집이 성공하거나 실패하면 `hermes.threads_collector_runs`에 한 줄 남고, 성공 시각이 **마지막 수집**으로 바뀝니다.

@@ -43,6 +43,7 @@ async function collect({ job, db, api, now, started, withAccount }) {
   const secrets = [];
   for (const brand of activeBrands(now)) {
     const token = await tokenFor(db, brand);
+    // No secret yet: skip this brand. Do not mark the run failed.
     if (!token) {
       lines.push(`${brand.name}: 토큰 없음`);
       continue;
@@ -133,6 +134,7 @@ async function refreshTokens({ db, api, now, started }) {
   const secrets = [];
   for (const brand of activeBrands(now)) {
     const token = await tokenFor(db, brand);
+    // No secret yet: skip this brand. Do not mark the run failed.
     if (!token) {
       lines.push(`${brand.display}: 토큰 없음`);
       continue;
