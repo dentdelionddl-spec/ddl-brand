@@ -9,7 +9,8 @@
 ```
 
 공개 일정은 `/api/schedule` 이 같은 테이블을 읽습니다.
-콘텐츠 **분석** 탭은 `/api/threads-performance` 가 `threads_performance` 를 읽습니다. 같은 관리자·공유 키를 쓰고, 서비스 롤 키는 서버에만 있습니다. 수집기 적용 순서는 `supabase/README.md` 에 있습니다.
+콘텐츠 **분석** 탭은 `/api/threads-performance` 가 `threads_performance` 를 읽습니다.
+**광고** 탭은 `/api/meta-ads` 가 `public.meta_ads_daily_read` (원본 `ads.meta_ads_daily`, n8n이 매일 넣음)를 읽습니다. 오브서울·비비케이트만 연결돼 있고, 임베드 화면에서는 막혀 있습니다. 뷰 SQL은 `supabase/migrations/20261129100000_meta_ads_read.sql` (운영 DB에 적용됨). 같은 관리자·공유 키를 쓰고, 서비스 롤 키는 서버에만 있습니다. 수집기 적용 순서는 `supabase/README.md` 에 있습니다.
 
 ---
 

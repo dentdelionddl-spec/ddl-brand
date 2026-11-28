@@ -2850,6 +2850,24 @@ html:root body .mc:not(.mc--task){background:color-mix(in srgb,var(--c) 24%,#fff
 html:root body .mc:not(.mc--task) .mt__t,html:root body .mc:not(.mc--task) .mc__tag{color:#14161C !important}
 html:root body .mc:not(.mc--task) .mt__m{color:#4A4F5C !important}
 html:root body .mc:not(.mc--task) .mc__tag{background:color-mix(in srgb,var(--c) 45%,#fff) !important}
+/* 광고 탭 */
+.ad-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding:0;margin-bottom:14px}
+.ad-kpi{padding:16px 18px;border-left:1px solid var(--line2);min-width:0}
+.ad-kpi:first-child{border-left:0}
+.ad-kpi p{margin:0 0 6px;font-size:12px;color:var(--mut)}
+.ad-kpi b{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ad-kpi span{display:block;margin-top:4px;font-size:11.5px;color:var(--mut)}
+.ad-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 16px;text-align:center;color:var(--mut)}
+.ad-empty b{color:var(--ink,#14161C)}
+#view .ad-tbl td,#view .ad-tbl th{white-space:nowrap}
+#view .ad-tbl tr.is-cur td{font-weight:700}
+.ad-camp{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ad-none{text-align:center;color:var(--mut);padding:18px 0}
+.ad-spend{position:relative}
+.ad-bar{display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--line2,#eceef1);margin-right:8px;vertical-align:middle;overflow:hidden}
+.ad-bar i{display:block;height:100%;background:#14161C}
+@media(max-width:1100px){.ad-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-kpi:nth-child(4){border-left:0}.ad-kpi:nth-child(n+4){border-top:1px solid var(--line2)}}
+@media(max-width:760px){.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-kpi{border-left:0;border-top:1px solid var(--line2)}.ad-kpi:nth-child(-n+2){border-top:0}.ad-kpi:nth-child(even){border-left:1px solid var(--line2)}.ad-bar{display:none}}
 </style>
 </head>
 <body>
@@ -2953,6 +2971,9 @@ const PROXY_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const PERF_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/threads-performance'
   : 'https://ddl-brand.vercel.app/api/threads-performance';
+const ADS_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? location.origin+'/api/meta-ads'
+  : 'https://ddl-brand.vercel.app/api/meta-ads';
 const POLL_MS=(()=>{ const n=Number(new URLSearchParams(location.search).get('poll')); return n>=500 && n<=60000 ? n : 5000; })();
 
 const blank = () => ({
@@ -3262,8 +3283,9 @@ function render(){
       return;
     }
     UI.brand=sb.id; UI.mTab='brands'; UI.mBrand=sb.id; UI.mine=false;
-    if(!['calendar','kpi','tasks','plans','sales','products'].includes(UI.tab)) UI.tab='calendar';
+    if(!['calendar','kpi','tasks','plans','ads','sales','products'].includes(UI.tab)) UI.tab='calendar';
   }
+  scheduleAds();
   if(!EMBED && isMobile()) return renderMobile();
   const pv=document.getElementById('view'), pageKey=UI.brand+'|'+UI.tab;
   const keepTop = (pv && window.__pageKey===pageKey) ? pv.scrollTop : 0;
@@ -3384,7 +3406,7 @@ function topbar(){
     </header>`;
 
   const b=brandOf(UI.brand);
-  const tabs=[['calendar','캘린더'],['kpi','KPI'],['tasks','업무'],['plans','콘텐츠'],['sales','매출·손익'],['products','제품']];
+  const tabs=[['calendar','캘린더'],['kpi','KPI'],['tasks','업무'],['plans','콘텐츠'],['ads','광고'],['sales','매출·손익'],['products','제품']];
   return `<header class="topbar">
     <div class="tophead">
       <div>
@@ -3420,6 +3442,7 @@ function viewHtml(){
     case 'tasks': return taskBoard(UI.brand);
     case 'plans': return plansView();
     case 'kpi': return kpiView();
+    case 'ads': return adsView();
     case 'sales': return salesView();
     case 'products': return productsView();
     default: return calendarView();
@@ -3813,7 +3836,7 @@ function mBrandsView(){
   const ym=TODAY.slice(0,7);
   if(UI.mBrand && brandOf(UI.mBrand)){
     const b=brandOf(UI.mBrand); UI.brand=b.id;
-    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['sales','매출'],['products','제품']];
+    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['ads','광고'],['sales','매출'],['products','제품']];
     if(!tabs.some(([k])=>k===UI.tab)) UI.tab='calendar';
     let inner='';
     if(UI.tab==='calendar'){ return mCalView(b.id).replace('<section class="mv">',`<section class="mv">${mSeg(tabs.map(([k,l])=>[k,l]),UI.tab,'data-mbtab')}`); }
@@ -3827,7 +3850,7 @@ function mBrandsView(){
     } else { try{ inner=viewHtml(); }catch(e){ inner='<div class="mempty"><b>이 화면을 그리지 못했어요</b></div>'; } }
     return `<section class="mv">
       ${mSeg(tabs.map(([k,l])=>[k,l]),UI.tab,'data-mbtab')}
-      ${['kpi','sales'].includes(UI.tab)?`<div class="mmonthbar"><button class="mico" data-mo="-1" aria-label="이전 달">${MI.prev}</button><b>${ymLabel(UI.ym)}</b><button class="mico" data-mo="1" aria-label="다음 달">${MI.next}</button></div>`:''}
+      ${['kpi','ads','sales'].includes(UI.tab)?`<div class="mmonthbar"><button class="mico" data-mo="-1" aria-label="이전 달">${MI.prev}</button><b>${ymLabel(UI.ym)}</b><button class="mico" data-mo="1" aria-label="다음 달">${MI.next}</button></div>`:''}
       <div class="mlegacy">${inner}</div>
     </section>`;
   }
@@ -5114,6 +5137,105 @@ function costModal(id){
     },
     onDelete:isNew?null:()=>{ notionDrop(DB.costs.find(x=>x.id===id)); DB.costs=DB.costs.filter(x=>x.id!==id); }
   });
+}
+
+/* ---------- 광고 (메타) ----------
+   데이터: n8n → Supabase ads.meta_ads_daily → /api/meta-ads (읽기 전용)
+   메타 구매·구매액은 메타가 집계한 값, 순매출은 매출·손익 탭 일별 입력 합계 */
+const AD_BRANDS={aube:'AUBE SEOUL', vivicate:'VIVICATE'};
+const AD={ cache:{}, token:{} };
+const adKey=(bid,ym)=>bid+'|'+ym;
+async function apiAds(brand, ym){
+  const headers={'Content-Type':'application/json'};
+  if(GAUTH.token) headers['Authorization']='Bearer '+GAUTH.token;
+  else if(SHARE_KEY) headers['X-Share-Key']=encodeURIComponent(SHARE_KEY);
+  else if(EMBED&&EMBED.brand) headers['X-Embed-Brand']=encodeURIComponent(EMBED.brand);
+  const res=await fetch(ADS_URL,{method:'POST',headers,body:JSON.stringify({brandId:brand.id, brandName:brand.name||'', ym})});
+  const json=await res.json().catch(()=>({}));
+  if(res.status===401) needLogin(json&&json.message);
+  if(!res.ok) throw new Error(json.message||'광고 데이터를 읽지 못했습니다');
+  return json;
+}
+function scheduleAds(){
+  if(UI.tab!=='ads') return;
+  const b=brandOf(UI.brand); if(!b || !AD_BRANDS[b.id]) return;
+  const ym=UI.ym, k=adKey(b.id,ym), hit=AD.cache[k];
+  if(hit && Date.now()-hit.at<(hit.error?15000:120000)) return;
+  if(AD.token[k]) return;
+  const token=(AD.token[k]=Date.now());
+  const done=entry=>{ if(AD.token[k]!==token) return; AD.cache[k]=entry; delete AD.token[k]; if(UI.tab==='ads' && UI.brand===b.id && UI.ym===ym) render(); };
+  apiAds(b, ym).then(data=>done({at:Date.now(), data})).catch(err=>done({at:Date.now(), error:err.message||'광고 데이터를 읽지 못했습니다'}));
+}
+function adsView(){
+  const b=brandOf(UI.brand), ym=UI.ym;
+  const hd=uxHd('광고',`${esc(b.ko||b.name)} · 메타 광고 일별 비용·성과와 순매출`);
+  if(!AD_BRANDS[b.id]) return `<section class="ux">${hd}<section class="card ad-empty"><b>연결된 메타 광고계정이 없어요</b><span>지금은 오브서울·비비케이트만 연결돼 있어요.</span></section></section>`;
+  const hit=AD.cache[adKey(b.id,ym)];
+  if(!hit) return `<section class="ux">${hd}<section class="card ad-empty"><i class="spin" aria-label="불러오는 중"></i><span>광고 데이터를 불러오는 중이에요</span></section></section>`;
+  if(hit.error) return `<section class="ux">${hd}<section class="card ad-empty"><b>광고 데이터를 읽지 못했어요</b><span>${esc(hit.error)}</span></section></section>`;
+  const rows=hit.data.rows||[];
+  const sumOf=list=>list.reduce((t,r)=>({spend:t.spend+r.spend, impressions:t.impressions+r.impressions, clicks:t.clicks+r.clicks, purchases:t.purchases+r.purchases, value:t.value+r.purchaseValue}),{spend:0,impressions:0,clicks:0,purchases:0,value:0});
+  const f2=n=>Number.isFinite(n)&&n?n.toFixed(2):'—';
+  const pc=(a,base)=>base?(Math.round(a/base*1000)/10).toFixed(1)+'%':'—';
+  const dv=(a,base)=>base?won(Math.round(a/base)):'—';
+  const [y,m]=ym.split('-').map(Number), dim=new Date(y,m,0).getDate();
+  const days=Array.from({length:dim},(_,i)=>`${ym}-${pad(i+1)}`);
+  const wd=ds=>new Date(ds+'T00:00:00').getDay();
+  const netDay=ds=>(DB.daily||[]).filter(d=>d.brandId===b.id&&d.date===ds).reduce((a,d)=>a+netOf(d),0);
+  const monthRows=rows.filter(r=>r.date.startsWith(ym));
+  const M=sumOf(monthRows), net=totals(b.id,ym).actual;
+  const adDays=new Set(monthRows.filter(r=>r.spend>0).map(r=>r.date)).size;
+  const months=[-5,-4,-3,-2,-1,0].map(n=>ymShift(ym,n)).map(mm=>({m:mm, ...sumOf(rows.filter(r=>r.date.startsWith(mm))), net:totals(b.id,mm).actual}));
+  const camps=Object.values(monthRows.reduce((acc,r)=>{ const k=r.campaignId||r.campaign; (acc[k]=acc[k]||{name:r.campaign,list:[]}).list.push(r); return acc; },{}))
+    .map(c=>({name:c.name, ...sumOf(c.list)})).filter(c=>c.spend||c.impressions).sort((a,b2)=>b2.spend-a.spend);
+  const dayRows=days.map(ds=>({ds, ...sumOf(monthRows.filter(r=>r.date===ds)), net:netDay(ds)}));
+  const smax=Math.max(1,...dayRows.map(d=>d.spend));
+  const stamp=hit.data.fetchedAt?new Date(hit.data.fetchedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  const tile=(label,val,sub,bad)=>`<div class="ad-kpi"><p>${label}</p><b class="${bad?'is-bad':''}">${val}</b><span>${sub}</span></div>`;
+  return `<section class="ux">${hd}
+  <section class="card ad-kpis">
+    ${tile('광고비',won(M.spend)+'원',`광고 집행 ${adDays}일 · 하루 평균 ${dv(M.spend,adDays)}원`)}
+    ${tile('메타 구매',won(M.purchases)+'건',`구매액 ${won(M.value)}원 · 건당 비용 ${dv(M.spend,M.purchases)}원`)}
+    ${tile('메타 ROAS',f2(M.value/M.spend),'메타 구매액 ÷ 광고비')}
+    ${tile('순매출',won(net)+'원','매출·손익 탭 입력 기준')}
+    ${tile('광고비 비중',pc(M.spend,net),'광고비 ÷ 순매출')}
+    ${tile('전체 매출 효율',f2(net/M.spend),'순매출 ÷ 광고비')}
+  </section>
+
+  <div class="grid g2">
+    <section class="card">
+      <div class="card__hd"><h3>최근 6개월</h3><span class="eyebrow" style="margin-left:auto">만원</span></div>
+      <table class="dt ad-tbl">
+        <thead><tr><th>월</th><th class="num">광고비</th><th class="num">메타 구매액</th><th class="num">ROAS</th><th class="num">순매출</th><th class="num">광고비 비중</th></tr></thead>
+        <tbody>${months.map(t=>`<tr class="${t.m===ym?'is-cur':''}"><td><b>${Number(t.m.slice(5))}월</b></td><td class="num">${man(t.spend)}</td><td class="num">${man(t.value)}</td><td class="num">${f2(t.value/t.spend)}</td><td class="num">${man(t.net)}</td><td class="num">${pc(t.spend,t.net)}</td></tr>`).join('')}</tbody>
+      </table>
+    </section>
+    <section class="card">
+      <div class="card__hd"><h3>캠페인별</h3><span class="eyebrow">${Number(ym.slice(5))}월 · ${camps.length}개</span></div>
+      <table class="dt ad-tbl ad-camps">
+        <colgroup><col style="width:44%"><col><col style="width:11%"><col><col style="width:12%"></colgroup>
+        <thead><tr><th>캠페인</th><th class="num">광고비</th><th class="num">구매</th><th class="num">구매액</th><th class="num">ROAS</th></tr></thead>
+        <tbody>${camps.length?camps.map(c=>`<tr><td class="ad-camp" title="${esc(c.name)}">${esc(String(c.name||'').replace(/^(VIVICATE|AUBE(\s?SEOUL)?)_/i,''))}</td><td class="num">${won(c.spend)}</td><td class="num">${won(c.purchases)}</td><td class="num">${won(c.value)}</td><td class="num"><b>${f2(c.value/c.spend)}</b></td></tr>`).join(''):`<tr><td colspan="5" class="ad-none">이 달 광고 기록이 없어요</td></tr>`}</tbody>
+      </table>
+    </section>
+  </div>
+
+  <section class="card sv-card">
+    <div class="card__hd"><h3>일별 광고비 · 성과</h3><span class="eyebrow">${adDays}일 집행</span><span class="eyebrow" style="margin-left:auto">${stamp?`마지막 수집 ${stamp}`:''}</span></div>
+    <div class="sv-gridwrap"><table class="dt sv-grid ad-day">
+      <thead><tr><th>날짜</th><th class="num">광고비</th><th class="num">노출</th><th class="num">클릭</th><th class="num">CTR</th><th class="num">CPC</th><th class="num sv-l">메타 구매</th><th class="num">구매액</th><th class="num">ROAS</th><th class="num sv-l">순매출</th><th class="num">광고비 비중</th></tr></thead>
+      <tbody>${dayRows.map(d=>{ const w=wd(d.ds), has=d.spend||d.impressions;
+        return `<tr class="${d.ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(d.ds.slice(5,7))}/${Number(d.ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
+          <td class="num ad-spend">${has?`<span class="ad-bar"><i style="width:${d.spend/smax*100}%"></i></span><b>${won(d.spend)}</b>`:''}</td>
+          <td class="num">${has?won(d.impressions):''}</td><td class="num">${has?won(d.clicks):''}</td>
+          <td class="num">${has?pc(d.clicks,d.impressions):''}</td><td class="num">${has?dv(d.spend,d.clicks):''}</td>
+          <td class="num sv-l">${has?won(d.purchases):''}</td><td class="num">${has?won(d.value):''}</td><td class="num">${has?`<b>${f2(d.value/d.spend)}</b>`:''}</td>
+          <td class="num sv-l">${d.net?won(d.net):''}</td><td class="num">${has&&d.net?pc(d.spend,d.net):''}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num">${won(M.spend)}</td><td class="num">${won(M.impressions)}</td><td class="num">${won(M.clicks)}</td><td class="num">${pc(M.clicks,M.impressions)}</td><td class="num">${dv(M.spend,M.clicks)}</td><td class="num sv-l">${won(M.purchases)}</td><td class="num">${won(M.value)}</td><td class="num">${f2(M.value/M.spend)}</td><td class="num sv-l">${won(dayRows.reduce((a,d)=>a+d.net,0))}</td><td class="num">${pc(M.spend,dayRows.reduce((a,d)=>a+d.net,0))}</td></tr></tfoot>
+    </table></div>
+    <div class="dt__note">메타 구매·구매액은 메타가 집계한 값이라 실제 주문과 다를 수 있어요 · 순매출은 매출·손익 탭에 입력한 값 · 광고 데이터는 매일 자동으로 들어와요</div>
+  </section>
+  </section>`;
 }
 
 /* ---------- 매출 · 손익 ---------- */
