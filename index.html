@@ -1708,6 +1708,16 @@ html body #view .tp .card__hd h3{white-space:nowrap !important;flex:0 0 auto !im
 .mem{display:flex;flex-direction:column;gap:8px}
 .mem__r{display:grid;grid-template-columns:minmax(0,1fr) 120px auto;gap:8px;align-items:center}
 #view .mem__r input,#view .mem__r select{padding:0 12px;font:500 13px var(--sans);background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:var(--r-md);outline:0}
+/* 일별 입력표: 유통사 버튼 · 한 유통사 표 */
+.sv-card .card__hd{flex-wrap:wrap;height:auto !important;min-height:52px;padding-top:10px !important;padding-bottom:10px !important;gap:10px}
+#view .sv-chseg{flex:0 1 auto;overflow-x:auto;scrollbar-width:none;max-width:100%}
+#view .sv-one{table-layout:fixed}
+#view .sv-one td.num,#view .sv-one th.num{width:auto !important;min-width:0 !important;max-width:none !important}
+#view .sv-one th small{font-weight:400;color:var(--mut)}
+#view .sv-one .sv-ref{color:var(--alert)}
+#view .sv-one .sv-net b{font-weight:700}
+#view .sv-one .sv-net b.is-bad{color:var(--alert)}
+#view .sv-grid th .sv-dot{margin-right:6px}
 /* 헤더(제목·탭·월 이동)와 카드의 좌우 끝선을 같은 세로선에 맞춤 */
 @media(min-width:761px){ html body .app--side > .main > .topbar{padding-left:0 !important;padding-right:0 !important} }
 
@@ -3107,19 +3117,22 @@ function actionProgress(a){
 }
 /* 일별 매출(유통사별) — 월 실적은 일별 합계, 그 달 그 채널에 일별 기록이 없으면 예전 월 입력값 */
 const dailyOf=(bid,ym)=>DB.daily.filter(d=>d.brandId===bid&&inMonth(d.date,ym));
-const dayAmt=(bid,ds,ch)=>Number(DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch)?.amount||0);
+/* amount = 결제 매출, refund = 주문 취소·환불, 순매출 = amount − refund. 화면의 매출·손익은 모두 순매출 기준 */
+const netOf=d=>Number(d&&d.amount||0)-Number(d&&d.refund||0);
+const dayRec=(bid,ds,ch)=>DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch);
+const dayAmt=(bid,ds,ch)=>netOf(dayRec(bid,ds,ch));
 const dayCost=(bid,ds,ch)=>Number(DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch)?.cost||0);
 const dayF=(bid,ds,ch,f)=>Number(DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch)?.[f]||0);
 function chActual(bid,ym,ch){
   const ds=dailyOf(bid,ym).filter(d=>d.channel===ch);
-  if(ds.length) return {v:ds.reduce((a,d)=>a+Number(d.amount||0),0), daily:true};
+  if(ds.length) return {v:ds.reduce((a,d)=>a+netOf(d),0), daily:true};
   return {v:Number(salesOf(bid,ym).find(s=>s.channel===ch)?.actual||0), daily:false};
 }
 /* 그 달에 보여줄 채널 = 설정의 채널 + 설정에서 지웠지만 그 달에 기록이 남아 있는 채널 (지워도 예전 숫자는 그대로) */
 function monthChannels(bid,ym){
   const cur=(brandOf(bid)?.channels||[]).filter(Boolean), out=[...cur];
   const add=ch=>{ if(ch && !out.includes(ch)) out.push(ch); };
-  dailyOf(bid,ym).forEach(d=>{ if(Number(d.amount||0)||Number(d.cost||0)||Number(d.fee||0)||Number(d.ship||0)) add(d.channel); });
+  dailyOf(bid,ym).forEach(d=>{ if(Number(d.amount||0)||Number(d.refund||0)||Number(d.cost||0)||Number(d.fee||0)||Number(d.ship||0)) add(d.channel); });
   salesOf(bid,ym).forEach(r=>{ if(Number(r.goal||0)||Number(r.actual||0)) add(r.channel); });
   return out;
 }
@@ -5143,10 +5156,11 @@ function salesView(){
   const cc=i=>CC[i%CC.length];
   const wd=ds=>new Date(ds+'T00:00:00').getDay();
   const entered=days.filter(ds=>dTot(ds)>0).length;
+  const svCh=chs.includes(UI.svCh)?UI.svCh:'';
 
   return `
   <section class="card pl">
-    <div class="pl__c"><p>매출 <em>부가세 포함</em></p><b>${won(P.gross)}</b><span>목표 ${won(goal)}원 · 달성 ${pct}%</span></div>
+    <div class="pl__c"><p>순매출 <em>취소·환불 뺀 금액</em></p><b>${won(P.gross)}</b><span>목표 ${won(goal)}원 · 달성 ${pct}%</span></div>
     <i class="pl__op">−</i>
     <div class="pl__c"><p>부가세</p><b>${won(P.vat)}</b><span>${P.vatAuto?'매출의 부가세':'직접 넣은 금액'}</span></div>
     <i class="pl__op">−</i>
@@ -5173,7 +5187,7 @@ function salesView(){
         </tbody>
         <tfoot><tr><td>합계</td><td class="num">${won(goal)}</td><td class="num">${won(actual)}</td><td class="num">${goal?pct+'%':'—'}</td></tr></tfoot>
       </table>
-      <div class="dt__note">매출은 결제 금액(부가세 포함) · 채널은 설정에서 바꿔요</div>
+      <div class="dt__note">실적은 순매출(결제 금액 − 주문 취소·환불, 부가세 포함) · 채널은 설정에서 바꿔요</div>
     </section>
 
     <section class="card">
@@ -5198,17 +5212,25 @@ function salesView(){
   </section>
 
   <section class="card sv-card">
-    <div class="card__hd"><h3>일별 · 유통사별 입력</h3><span class="eyebrow" style="margin-left:auto">매출은 결제 금액(부가세 포함, 반품 차감) · 원가는 팔린 제품 원가 · 수수료·배송비는 아래 비용에 추가 · 입력하면 자동 저장</span></div>
-    <div class="sv-gridwrap"><table class="dt sv-grid">
-      <thead><tr><th rowspan="2">날짜</th>${chs.map((ch,i)=>`<th class="num sv-ch sv-l" colspan="2" style="--c:${cc(i)}">${esc(ch)}${old(ch)}</th>`).join('')}<th class="num sv-ch sv-l sv-tot" colspan="2" style="--c:#1A1D23">합계</th></tr>
-        <tr class="sv-sub">${[...chs,''].map((_,i)=>{ const t=i===chs.length?' sv-tot':''; return `<th class="num sv-l${t}">매출</th><th class="num sv-cc${t}">원가</th>`; }).join('')}</tr></thead>
+    <div class="card__hd"><h3>일별 · 유통사별 입력</h3>
+      <div class="pv-seg sv-chseg">${[['','전체'],...chs.map(ch=>[ch,ch])].map(([v,l])=>`<button type="button" class="${svCh===v?'is-on':''}" data-svch="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+      <span class="eyebrow" style="margin-left:auto">${svCh?'순매출 = 매출 − 주문 취소·환불 · 원가는 순매출(실제 팔린 것)의 원가 · 입력하면 자동 저장':'유통사별 순매출 한눈에 보기 · 입력은 유통사 버튼을 눌러서'}</span></div>
+    <div class="sv-gridwrap">${svCh?(()=>{ const ch=svCh, recs=dailyOf(b.id,ym).filter(d=>d.channel===ch), sm=f=>recs.reduce((a,d)=>a+Number(d[f]||0),0);
+      const cell=(v,ds,f,cls)=>`<td class="num ${cls||''}"><input class="numin${f==='cost'?' sv-cost':''}${f==='refund'?' sv-ref':''}" type="text" inputmode="numeric" value="${v?won(v):''}" data-day="${ds}" data-ch="${esc(ch)}" data-f="${f}" /></td>`;
+      return `<table class="dt sv-grid sv-one">
+        <thead><tr><th>날짜</th><th class="num">매출</th><th class="num">주문 취소·환불</th><th class="num sv-l">순매출</th><th class="num sv-l">원가 <small>(순매출 기준)</small></th></tr></thead>
+        <tbody>${days.map(ds=>{ const r=dayRec(b.id,ds,ch)||{}, w=wd(ds), net=netOf(r);
+          return `<tr class="${ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(ds.slice(5,7))}/${Number(ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
+            ${cell(r.amount,ds,'amount')}${cell(r.refund,ds,'refund')}<td class="num sv-l sv-net"><b class="${net<0?'is-bad':''}">${net||r.amount?won(net):''}</b></td>${cell(r.cost,ds,'cost','sv-l')}</tr>`; }).join('')}</tbody>
+        <tfoot><tr><td>합계</td><td class="num">${won(sm('amount'))}</td><td class="num">${won(sm('refund'))}</td><td class="num sv-l">${won(sm('amount')-sm('refund'))}</td><td class="num sv-l">${won(sm('cost'))}</td></tr></tfoot>
+      </table>`; })():`<table class="dt sv-grid">
+      <thead><tr><th>날짜</th>${chs.map((ch,i)=>`<th class="num sv-l"><i class="sv-dot" style="background:${cc(i)}"></i>${esc(ch)}${old(ch)}</th>`).join('')}<th class="num sv-l sv-tot">순매출 합계</th><th class="num sv-tot">원가 합계</th></tr></thead>
       <tbody>${days.map(ds=>{ const t=dTot(ds), tc=chs.reduce((a,ch)=>a+dayCost(b.id,ds,ch),0), w=wd(ds);
-        const cell=(v,ch,f)=>`<td class="num${f==='amount'?' sv-l':' sv-cc'}"><input class="numin${f!=='amount'?' sv-cost':''}" type="text" inputmode="numeric" value="${v?won(v):''}" placeholder="" data-day="${ds}" data-ch="${esc(ch)}" data-f="${f}" /></td>`;
         return `<tr class="${ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(ds.slice(5,7))}/${Number(ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
-          ${chs.map(ch=>cell(dayAmt(b.id,ds,ch),ch,'amount')+cell(dayCost(b.id,ds,ch),ch,'cost')).join('')}
-          <td class="num sv-l sv-tot"><b>${t?won(t):''}</b></td><td class="num sv-cc sv-tot">${tc?won(tc):''}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td>합계</td>${rows.map(r=>{ const ds=dailyOf(b.id,ym).filter(d=>d.channel===r.channel), sm=f=>ds.reduce((a,d)=>a+Number(d[f]||0),0); return `<td class="num sv-l">${won(r.actual)}</td><td class="num sv-cc">${won(sm('cost'))}</td>`; }).join('')}<td class="num sv-l sv-tot">${won(actual)}</td><td class="num sv-cc sv-tot">${won(P.dCogs)}</td></tr></tfoot>
-    </table></div>
+          ${chs.map(ch=>{ const v=dayAmt(b.id,ds,ch); return `<td class="num sv-l">${v?won(v):''}</td>`; }).join('')}
+          <td class="num sv-l sv-tot"><b>${t?won(t):''}</b></td><td class="num sv-tot">${tc?won(tc):''}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>합계</td>${rows.map(r=>`<td class="num sv-l">${won(r.actual)}</td>`).join('')}<td class="num sv-l sv-tot">${won(actual)}</td><td class="num sv-tot">${won(P.dCogs)}</td></tr></tfoot>
+    </table>`}</div>
   </section>
 
   <section class="card">
@@ -5993,7 +6015,7 @@ const KIND={
   daily:{ db:'daily',
     props:d=>({ '항목':{title:[{text:{content:`${brandOf(d.brandId)?.name||''} ${d.date} ${d.channel}`}}]},
       '브랜드':{select:{name:brandOf(d.brandId)?.name||''}}, '날짜':{date:{start:d.date}},
-      '채널':{select:{name:d.channel}}, '매출':{number:Number(d.amount||0)}, '원가':{number:Number(d.cost||0)},
+      '채널':{select:{name:d.channel}}, '매출':{number:Number(d.amount||0)}, '취소환불':{number:Number(d.refund||0)}, '원가':{number:Number(d.cost||0)},
       '수수료':{number:Number(d.fee||0)}, '배송비':{number:Number(d.ship||0)},
       '로컬ID':{rich_text:[{text:{content:d.id}}]} }) },
   plans:{ db:'plans',
@@ -6412,7 +6434,7 @@ const brandByName=nm=>{
       if(kind==='refs'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), cat:sel(P['분류'])||'릴스',
         title:ttl(P['제목']), url:P['링크']?.url||'', memo:txt(P['메모'])}); }
       if(kind==='daily'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), date:P['날짜']?.date?.start||'',
-        channel:sel(P['채널']), amount:P['매출']?.number||0, cost:P['원가']?.number||0, fee:P['수수료']?.number||0, ship:P['배송비']?.number||0}); }
+        channel:sel(P['채널']), amount:P['매출']?.number||0, refund:P['취소환불']?.number||0, cost:P['원가']?.number||0, fee:P['수수료']?.number||0, ship:P['배송비']?.number||0}); }
       if(kind==='costs'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:txt(P['월']),
         kind:sel(P['구분'])||'기타', name:ttl(P['항목']), amount:P['금액']?.number||0}); }
       if(kind==='products'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), name:ttl(P['제품명']),
@@ -6569,17 +6591,19 @@ function bind(){
     if(!r){ r={id:uid(),brandId:UI.brand,ym:UI.ym,channel:ch,goal:0,actual:0}; DB.sales.push(r); }
     r[f]=Number(String(el.value||'').replace(/[^\d.-]/g,''))||0; r.dirty=true; save(); render();
   });
+  /* 일별 입력표: 전체 / 유통사 버튼 */
+  document.querySelectorAll('[data-svch]').forEach(el=>el.onclick=()=>{ UI.svCh=el.dataset.svch; saveUI(); render(); });
   /* 일별·유통사별 매출 입력 */
   document.querySelectorAll('[data-day]').forEach(el=>{
     el.onfocus=()=>{ el.value=el.value.replace(/[^\d.-]/g,''); el.select(); };
     el.onchange=()=>{
       const ds=el.dataset.day, ch=el.dataset.ch, v=Number(String(el.value||'').replace(/[^\d.-]/g,''))||0;
       let r=DB.daily.find(d=>d.brandId===UI.brand&&d.date===ds&&d.channel===ch);
-      const f=['cost','fee','ship'].includes(el.dataset.f)?el.dataset.f:'amount';
-      if(!r){ if(!v) return; r={id:uid(),brandId:UI.brand,date:ds,channel:ch,amount:0,cost:0,fee:0,ship:0}; DB.daily.push(r); }
+      const f=['cost','fee','ship','refund'].includes(el.dataset.f)?el.dataset.f:'amount';
+      if(!r){ if(!v) return; r={id:uid(),brandId:UI.brand,date:ds,channel:ch,amount:0,refund:0,cost:0,fee:0,ship:0}; DB.daily.push(r); }
       r[f]=v; r.dirty=true; save(); render();
     };
-    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-day]')]; const i=all.indexOf(el), cols=(monthChannels(UI.brand,UI.ym).length||1)*2; el.blur(); setTimeout(()=>{ const nx=document.querySelectorAll('[data-day]')[i+cols]; if(nx) nx.focus(); },30); } };
+    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-day]')]; const i=all.indexOf(el), cols=3; el.blur(); setTimeout(()=>{ const nx=document.querySelectorAll('[data-day]')[i+cols]; if(nx) nx.focus(); },30); } };
   });
   document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>act(el.dataset.act));
   document.querySelectorAll('[data-mem-del]').forEach(el=>el.onclick=()=>{ const i=Number(el.dataset.memDel); DB.settings.members=readMembers().filter((_,j)=>j!==i); render(); });
