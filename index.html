@@ -1723,6 +1723,11 @@ html body #view table.sv-crwhy,html body #view table.sv-crrate{table-layout:fixe
 #view .sv-cr .sv-why:hover{border-color:var(--line)}
 #view .sv-cr .sv-why:focus{border-color:var(--ink);background:#fff}
 #view .sv-cr .sv-why-na{color:var(--mut)}
+#view .sv-cr th.sv-c,#view .sv-cr td.sv-c{text-align:center}
+#view .sv-cr .sv-done{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--sans);color:var(--mut);cursor:pointer}
+#view .sv-cr .sv-done input{width:15px;height:15px;margin:0;accent-color:var(--ink)}
+#view .sv-cr .sv-done.is-on{color:var(--ink);font-weight:600}
+#view .sv-one .sv-rsum{color:var(--alert);font-weight:600}
 #view .sv-one .sv-net b{font-weight:700}
 #view .sv-one .sv-net b.is-bad{color:var(--alert)}
 #view .sv-grid th .sv-dot{margin-right:6px}
@@ -3172,8 +3177,9 @@ function actionProgress(a){
 }
 /* 일별 매출(유통사별) — 월 실적은 일별 합계, 그 달 그 채널에 일별 기록이 없으면 예전 월 입력값 */
 const dailyOf=(bid,ym)=>DB.daily.filter(d=>d.brandId===bid&&inMonth(d.date,ym));
-/* amount = 결제 매출, cancel = 주문 취소, refund = 환불, 순매출 = amount − cancel − refund. 화면의 매출·손익은 모두 순매출 기준 */
-const netOf=d=>Number(d&&d.amount||0)-Number(d&&d.cancel||0)-Number(d&&d.refund||0);
+/* amount = 결제 매출, cancel = 주문 취소, ret = 반품, exch = 교환, 환불 = 셋의 합계(마지막 단계), 순매출 = amount − 환불. 화면의 매출·손익은 모두 순매출 기준 */
+const refOf=d=>Number(d&&d.cancel||0)+Number(d&&d.ret||0)+Number(d&&d.exch||0);
+const netOf=d=>Number(d&&d.amount||0)-refOf(d);
 const rateOf=(part,base)=>base?(Math.round(part/base*1000)/10).toFixed(1)+'%':'—';
 const dayRec=(bid,ds,ch)=>DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch);
 const dayAmt=(bid,ds,ch)=>netOf(dayRec(bid,ds,ch));
@@ -3188,7 +3194,7 @@ function chActual(bid,ym,ch){
 function monthChannels(bid,ym){
   const cur=(brandOf(bid)?.channels||[]).filter(Boolean), out=[...cur];
   const add=ch=>{ if(ch && !out.includes(ch)) out.push(ch); };
-  dailyOf(bid,ym).forEach(d=>{ if(Number(d.amount||0)||Number(d.cancel||0)||Number(d.refund||0)||Number(d.cost||0)||Number(d.fee||0)||Number(d.ship||0)) add(d.channel); });
+  dailyOf(bid,ym).forEach(d=>{ if(Number(d.amount||0)||refOf(d)||Number(d.cost||0)||Number(d.fee||0)||Number(d.ship||0)) add(d.channel); });
   salesOf(bid,ym).forEach(r=>{ if(Number(r.goal||0)||Number(r.actual||0)) add(r.channel); });
   return out;
 }
@@ -5364,9 +5370,9 @@ function salesView(){
   const svCh=chs.includes(UI.svCh)?UI.svCh:'';
   /* 주문 취소 · 환불: 유통사별 비율과 사유 */
   const mrecs=dailyOf(b.id,ym);
-  const crRows=chs.map(ch=>{ const rs=mrecs.filter(d=>d.channel===ch); const sm=f=>rs.reduce((a,d)=>a+Number(d[f]||0),0); return {ch,a:sm('amount'),c:sm('cancel'),r:sm('refund')}; });
-  const crT=crRows.reduce((t,r)=>({a:t.a+r.a,c:t.c+r.c,r:t.r+r.r}),{a:0,c:0,r:0});
-  const crRecs=mrecs.filter(d=>Number(d.cancel||0)||Number(d.refund||0)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:chs.indexOf(x.channel)-chs.indexOf(y.channel));
+  const crRows=chs.map(ch=>{ const rs=mrecs.filter(d=>d.channel===ch); const sm=f=>rs.reduce((a,d)=>a+Number(d[f]||0),0); const dn=rs.filter(d=>d.refundDone).reduce((a,d)=>a+refOf(d),0); return {ch,a:sm('amount'),c:sm('cancel'),rt:sm('ret'),x:sm('exch'),t:sm('cancel')+sm('ret')+sm('exch'),dn}; });
+  const crT=crRows.reduce((t,r)=>({a:t.a+r.a,c:t.c+r.c,rt:t.rt+r.rt,x:t.x+r.x,t:t.t+r.t,dn:t.dn+r.dn}),{a:0,c:0,rt:0,x:0,t:0,dn:0});
+  const crRecs=mrecs.filter(d=>refOf(d)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:chs.indexOf(x.channel)-chs.indexOf(y.channel));
 
   return `
   <section class="card pl">
@@ -5424,17 +5430,17 @@ function salesView(){
   <section class="card sv-card">
     <div class="card__hd"><h3>일별 · 유통사별 입력</h3>
       <div class="pv-seg sv-chseg">${[['','전체'],...chs.map(ch=>[ch,ch])].map(([v,l])=>`<button type="button" class="${svCh===v?'is-on':''}" data-svch="${esc(v)}">${esc(l)}</button>`).join('')}</div>
-      <span class="eyebrow" style="margin-left:auto">${svCh?'순매출 = 매출 − 주문취소 − 환불 · 원가는 순매출(실제 팔린 것)의 원가 · 입력하면 자동 저장':'유통사별 순매출 한눈에 보기 · 입력은 유통사 버튼을 눌러서'}</span></div>
+      <span class="eyebrow" style="margin-left:auto">${svCh?'환불 = 주문취소 + 반품 + 교환 · 순매출 = 매출 − 환불 · 원가는 순매출(실제 팔린 것)의 원가 · 입력하면 자동 저장':'유통사별 순매출 한눈에 보기 · 입력은 유통사 버튼을 눌러서'}</span></div>
     <div class="sv-gridwrap">${svCh?(()=>{ const ch=svCh, recs=dailyOf(b.id,ym).filter(d=>d.channel===ch), sm=f=>recs.reduce((a,d)=>a+Number(d[f]||0),0);
-      const cell=(v,ds,f,cls)=>`<td class="num ${cls||''}"><input class="numin${f==='cost'?' sv-cost':''}${f==='refund'||f==='cancel'?' sv-ref':''}" type="text" inputmode="numeric" value="${v?won(v):''}" data-day="${ds}" data-ch="${esc(ch)}" data-f="${f}" /></td>`;
+      const cell=(v,ds,f,cls)=>`<td class="num ${cls||''}"><input class="numin${f==='cost'?' sv-cost':''}${f==='ret'||f==='exch'||f==='cancel'?' sv-ref':''}" type="text" inputmode="numeric" value="${v?won(v):''}" data-day="${ds}" data-ch="${esc(ch)}" data-f="${f}" /></td>`;
       return `<table class="dt sv-grid sv-one">
-        <colgroup><col style="width:92px"><col><col><col><col><col></colgroup>
-        <thead><tr><th>날짜</th><th class="num">매출</th><th class="num">주문취소</th><th class="num">환불</th><th class="num sv-l">순매출</th><th class="num sv-l">원가 <small>(순매출 기준)</small></th></tr></thead>
+        <colgroup><col style="width:92px"><col><col><col><col><col><col><col></colgroup>
+        <thead><tr><th>날짜</th><th class="num">매출</th><th class="num">주문취소</th><th class="num">반품</th><th class="num">교환</th><th class="num sv-l">환불 <small>(합계)</small></th><th class="num sv-l">순매출</th><th class="num sv-l">원가 <small>(순매출 기준)</small></th></tr></thead>
         <tbody>${days.map(ds=>{ const r=dayRec(b.id,ds,ch)||{}, w=wd(ds), net=netOf(r);
           return `<tr class="${ds===TODAY?'is-today':''} ${w===0||w===6?'is-we':''}"><td class="sv-day ${w===0?'sun':''}">${Number(ds.slice(5,7))}/${Number(ds.slice(8))} <em>${'일월화수목금토'[w]}</em></td>
-            ${cell(r.amount,ds,'amount')}${cell(r.cancel,ds,'cancel')}${cell(r.refund,ds,'refund')}<td class="num sv-l sv-net"><b class="${net<0?'is-bad':''}">${net||r.amount?won(net):''}</b></td>${cell(r.cost,ds,'cost','sv-l')}</tr>`; }).join('')}</tbody>
-        <tfoot><tr><td>합계</td><td class="num">${won(sm('amount'))}</td><td class="num">${won(sm('cancel'))}</td><td class="num">${won(sm('refund'))}</td><td class="num sv-l">${won(sm('amount')-sm('cancel')-sm('refund'))}</td><td class="num sv-l">${won(sm('cost'))}</td></tr>
-        <tr class="sv-rate"><td>비율</td><td class="num">매출 대비</td><td class="num">취소율 ${rateOf(sm('cancel'),sm('amount'))}</td><td class="num">환불율 ${rateOf(sm('refund'),sm('amount'))}</td><td class="num sv-l">취소·환불율 ${rateOf(sm('cancel')+sm('refund'),sm('amount'))}</td><td class="num sv-l"></td></tr></tfoot>
+            ${cell(r.amount,ds,'amount')}${cell(r.cancel,ds,'cancel')}${cell(r.ret,ds,'ret')}${cell(r.exch,ds,'exch')}<td class="num sv-l sv-rsum">${refOf(r)?won(refOf(r)):''}</td><td class="num sv-l sv-net"><b class="${net<0?'is-bad':''}">${net||r.amount?won(net):''}</b></td>${cell(r.cost,ds,'cost','sv-l')}</tr>`; }).join('')}</tbody>
+        <tfoot><tr><td>합계</td><td class="num">${won(sm('amount'))}</td><td class="num">${won(sm('cancel'))}</td><td class="num">${won(sm('ret'))}</td><td class="num">${won(sm('exch'))}</td><td class="num sv-l">${won(sm('cancel')+sm('ret')+sm('exch'))}</td><td class="num sv-l">${won(sm('amount')-sm('cancel')-sm('ret')-sm('exch'))}</td><td class="num sv-l">${won(sm('cost'))}</td></tr>
+        <tr class="sv-rate"><td>비율</td><td class="num">매출 대비</td><td class="num">${rateOf(sm('cancel'),sm('amount'))}</td><td class="num">${rateOf(sm('ret'),sm('amount'))}</td><td class="num">${rateOf(sm('exch'),sm('amount'))}</td><td class="num sv-l">환불율 ${rateOf(sm('cancel')+sm('ret')+sm('exch'),sm('amount'))}</td><td class="num sv-l"></td><td class="num sv-l"></td></tr></tfoot>
       </table>`; })():`<table class="dt sv-grid">
       <thead><tr><th>날짜</th>${chs.map((ch,i)=>`<th class="num sv-l"><i class="sv-dot" style="background:${cc(i)}"></i>${esc(ch)}${old(ch)}</th>`).join('')}<th class="num sv-l sv-tot">순매출 합계</th><th class="num sv-tot">원가 합계</th></tr></thead>
       <tbody>${days.map(ds=>{ const t=dTot(ds), tc=chs.reduce((a,ch)=>a+dayCost(b.id,ds,ch),0), w=wd(ds);
@@ -5446,21 +5452,23 @@ function salesView(){
   </section>
 
   <section class="card sv-cr">
-    <div class="card__hd"><h3>주문 취소 · 환불</h3><span class="eyebrow">${crRecs.length}건</span><span class="eyebrow" style="margin-left:auto">비율은 매출(취소·환불 빼기 전) 대비 · 사유는 입력하면 자동 저장</span></div>
+    <div class="card__hd"><h3>주문 취소 · 환불</h3><span class="eyebrow">${crRecs.length}건</span><span class="eyebrow" style="margin-left:auto">환불 합계 = 주문취소 + 반품 + 교환 · 비율은 매출(빼기 전) 대비 · 환불이 끝나면 완료에 체크</span></div>
     <table class="dt sv-crrate">
-      <colgroup><col><col style="width:16%"><col style="width:13%"><col style="width:10%"><col style="width:13%"><col style="width:10%"><col style="width:13%"></colgroup>
-      <thead><tr><th>유통사</th><th class="num">매출</th><th class="num">주문취소</th><th class="num">취소율</th><th class="num">환불</th><th class="num">환불율</th><th class="num">취소·환불율</th></tr></thead>
-      <tbody>${crRows.map(r=>`<tr><td><b>${esc(r.ch)}</b>${old(r.ch)}</td><td class="num">${won(r.a)}</td><td class="num">${won(r.c)}</td><td class="num"><b>${rateOf(r.c,r.a)}</b></td><td class="num">${won(r.r)}</td><td class="num"><b>${rateOf(r.r,r.a)}</b></td><td class="num"><b>${rateOf(r.c+r.r,r.a)}</b></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>합계</td><td class="num">${won(crT.a)}</td><td class="num">${won(crT.c)}</td><td class="num">${rateOf(crT.c,crT.a)}</td><td class="num">${won(crT.r)}</td><td class="num">${rateOf(crT.r,crT.a)}</td><td class="num">${rateOf(crT.c+crT.r,crT.a)}</td></tr></tfoot>
+      <colgroup><col><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:11%"><col style="width:11%"></colgroup>
+      <thead><tr><th>유통사</th><th class="num">매출</th><th class="num">주문취소</th><th class="num">반품</th><th class="num">교환</th><th class="num sv-l">환불 합계</th><th class="num">환불율</th><th class="num sv-l">환불 완료</th><th class="num">환불 예정</th></tr></thead>
+      <tbody>${crRows.map(r=>`<tr><td><b>${esc(r.ch)}</b>${old(r.ch)}</td><td class="num">${won(r.a)}</td><td class="num">${won(r.c)}</td><td class="num">${won(r.rt)}</td><td class="num">${won(r.x)}</td><td class="num sv-l"><b>${won(r.t)}</b></td><td class="num"><b>${rateOf(r.t,r.a)}</b></td><td class="num sv-l">${won(r.dn)}</td><td class="num">${won(r.t-r.dn)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num">${won(crT.a)}</td><td class="num">${won(crT.c)}</td><td class="num">${won(crT.rt)}</td><td class="num">${won(crT.x)}</td><td class="num sv-l">${won(crT.t)}</td><td class="num">${rateOf(crT.t,crT.a)}</td><td class="num sv-l">${won(crT.dn)}</td><td class="num">${won(crT.t-crT.dn)}</td></tr></tfoot>
     </table>
     <table class="dt sv-crwhy">
-      <colgroup><col style="width:92px"><col style="width:110px"><col style="width:120px"><col><col style="width:120px"><col></colgroup>
-      <thead><tr><th>날짜</th><th>유통사</th><th class="num">주문취소</th><th>취소 사유</th><th class="num">환불</th><th>환불 사유</th></tr></thead>
+      <colgroup><col style="width:92px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:84px"><col><col></colgroup>
+      <thead><tr><th>날짜</th><th>유통사</th><th class="num">주문취소</th><th class="num">반품</th><th class="num">교환</th><th class="num sv-l">환불 합계</th><th class="sv-c">환불 완료</th><th class="sv-l">취소 사유</th><th>반품 · 교환 사유</th></tr></thead>
       <tbody>${crRecs.length?crRecs.map(d=>{ const w=wd(d.date), why=(f,v,on)=>on?`<input class="sv-why" type="text" value="${esc(v||'')}" placeholder="사유 입력" data-why="${d.id}" data-f="${f}" />`:'<span class="sv-why-na">—</span>';
         return `<tr><td class="sv-day ${w===0?'sun':''}">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))} <em>${'일월화수목금토'[w]}</em></td><td>${esc(d.channel)}</td>
-          <td class="num sv-ref">${d.cancel?won(d.cancel):''}</td><td>${why('cancelWhy',d.cancelWhy,d.cancel)}</td>
-          <td class="num sv-ref">${d.refund?won(d.refund):''}</td><td>${why('refundWhy',d.refundWhy,d.refund)}</td></tr>`; }).join('')
-        :`<tr class="sv-auto"><td colspan="6">일별 · 유통사별 입력표에 주문취소나 환불을 넣으면 여기에 줄이 생겨요</td></tr>`}</tbody>
+          <td class="num sv-ref">${d.cancel?won(d.cancel):''}</td><td class="num sv-ref">${d.ret?won(d.ret):''}</td><td class="num sv-ref">${d.exch?won(d.exch):''}</td>
+          <td class="num sv-l"><b>${won(refOf(d))}</b></td>
+          <td class="sv-c"><label class="sv-done ${d.refundDone?'is-on':''}"><input type="checkbox" data-rdone="${d.id}" ${d.refundDone?'checked':''} />${d.refundDone?'완료':'예정'}</label></td>
+          <td class="sv-l">${why('cancelWhy',d.cancelWhy,d.cancel)}</td><td>${why('refundWhy',d.refundWhy,Number(d.ret||0)+Number(d.exch||0))}</td></tr>`; }).join('')
+        :`<tr class="sv-auto"><td colspan="9">일별 · 유통사별 입력표에 주문취소 · 반품 · 교환을 넣으면 여기에 줄이 생겨요</td></tr>`}</tbody>
     </table>
   </section>
 
@@ -6246,7 +6254,7 @@ const KIND={
   daily:{ db:'daily',
     props:d=>({ '항목':{title:[{text:{content:`${brandOf(d.brandId)?.name||''} ${d.date} ${d.channel}`}}]},
       '브랜드':{select:{name:brandOf(d.brandId)?.name||''}}, '날짜':{date:{start:d.date}},
-      '채널':{select:{name:d.channel}}, '매출':{number:Number(d.amount||0)}, '주문취소':{number:Number(d.cancel||0)}, '취소환불':{number:Number(d.refund||0)},
+      '채널':{select:{name:d.channel}}, '매출':{number:Number(d.amount||0)}, '주문취소':{number:Number(d.cancel||0)}, '반품':{number:Number(d.ret||0)}, '교환':{number:Number(d.exch||0)}, '취소환불':{number:refOf(d)}, '환불완료':{checkbox:!!d.refundDone},
       '취소사유':{rich_text:d.cancelWhy?[{text:{content:d.cancelWhy}}]:[]}, '환불사유':{rich_text:d.refundWhy?[{text:{content:d.refundWhy}}]:[]}, '원가':{number:Number(d.cost||0)},
       '수수료':{number:Number(d.fee||0)}, '배송비':{number:Number(d.ship||0)},
       '로컬ID':{rich_text:[{text:{content:d.id}}]} }) },
@@ -6670,7 +6678,7 @@ const brandByName=nm=>{
       if(kind==='refs'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), cat:sel(P['분류'])||'릴스',
         title:ttl(P['제목']), url:P['링크']?.url||'', memo:txt(P['메모'])}); }
       if(kind==='daily'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), date:P['날짜']?.date?.start||'',
-        channel:sel(P['채널']), amount:P['매출']?.number||0, cancel:P['주문취소']?.number||0, refund:P['취소환불']?.number||0, cancelWhy:rtx(P['취소사유']), refundWhy:rtx(P['환불사유']), cost:P['원가']?.number||0, fee:P['수수료']?.number||0, ship:P['배송비']?.number||0}); }
+        channel:sel(P['채널']), amount:P['매출']?.number||0, cancel:P['주문취소']?.number||0, ret:P['반품']?(P['반품'].number||0):(P['취소환불']?.number||0), exch:P['교환']?.number||0, refundDone:!!P['환불완료']?.checkbox, cancelWhy:rtx(P['취소사유']), refundWhy:rtx(P['환불사유']), cost:P['원가']?.number||0, fee:P['수수료']?.number||0, ship:P['배송비']?.number||0}); }
       if(kind==='costs'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:txt(P['월']),
         kind:sel(P['구분'])||'기타', name:ttl(P['항목']), amount:P['금액']?.number||0}); }
       if(kind==='products'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), name:ttl(P['제품명']),
@@ -6835,15 +6843,17 @@ function bind(){
     el.onchange=()=>{
       const ds=el.dataset.day, ch=el.dataset.ch, v=Number(String(el.value||'').replace(/[^\d.-]/g,''))||0;
       let r=DB.daily.find(d=>d.brandId===UI.brand&&d.date===ds&&d.channel===ch);
-      const f=['cost','fee','ship','refund','cancel'].includes(el.dataset.f)?el.dataset.f:'amount';
-      if(!r){ if(!v) return; r={id:uid(),brandId:UI.brand,date:ds,channel:ch,amount:0,cancel:0,refund:0,cost:0,fee:0,ship:0}; DB.daily.push(r); }
+      const f=['cost','fee','ship','ret','exch','cancel'].includes(el.dataset.f)?el.dataset.f:'amount';
+      if(!r){ if(!v) return; r={id:uid(),brandId:UI.brand,date:ds,channel:ch,amount:0,cancel:0,ret:0,exch:0,cost:0,fee:0,ship:0}; DB.daily.push(r); }
       r[f]=v; r.dirty=true; save(); render();
     };
-    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-day]')]; const i=all.indexOf(el), cols=4; el.blur(); setTimeout(()=>{ const nx=document.querySelectorAll('[data-day]')[i+cols]; if(nx) nx.focus(); },30); } };
+    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); const all=[...document.querySelectorAll('[data-day]')]; const i=all.indexOf(el), cols=5; el.blur(); setTimeout(()=>{ const nx=document.querySelectorAll('[data-day]')[i+cols]; if(nx) nx.focus(); },30); } };
   });
   /* 광고: 일별 표 채널 버튼, 캠페인 채널 지정 */
   document.querySelectorAll('[data-adchseg]').forEach(el=>el.onclick=e=>{ if(e.target.closest('select')) return; UI.adCh=el.dataset.adchseg; saveUI(); render(); });
   document.querySelectorAll('[data-adch]').forEach(el=>el.onchange=()=>{ const a=DB.settings.adch=DB.settings.adch||{}; (a[UI.brand]=a[UI.brand]||{})[el.dataset.adch]=el.value; saveSnap(); render(); pushAdCh(); });
+  /* 환불 완료 체크 */
+  document.querySelectorAll('[data-rdone]').forEach(el=>el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.rdone); if(!r) return; r.refundDone=el.checked; r.dirty=true; save(); render(); });
   /* 취소 · 환불 사유 */
   document.querySelectorAll('[data-why]').forEach(el=>{
     el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.why); if(!r) return; const f=el.dataset.f==='refundWhy'?'refundWhy':'cancelWhy'; r[f]=String(el.value||'').trim(); r.dirty=true; save(); };
