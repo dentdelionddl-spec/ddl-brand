@@ -4665,12 +4665,7 @@ function tpMetricOf(row, metric){
   return typeof done==='number' ? done : (typeof latest==='number'?latest:0);
 }
 async function apiPerf(brand){
-  const headers={'Content-Type':'application/json'};
-  if(GAUTH.token) headers['Authorization']='Bearer '+GAUTH.token;
-  else if(SHARE_KEY) headers['X-Share-Key']=encodeURIComponent(SHARE_KEY);
-  else if(EMBED&&EMBED.brand) headers['X-Embed-Brand']=encodeURIComponent(EMBED.brand);
-  const res=await fetch(PERF_URL,{method:'POST',headers,body:JSON.stringify({brandId:brand.id, brandName:brand.name||'', brandKo:brand.ko||''})});
-  const json=await res.json().catch(()=>({}));
+  const { res, json }=await authedPost(PERF_URL,{brandId:brand.id, brandName:brand.name||'', brandKo:brand.ko||''});
   if(res.status===401) needLogin(json&&json.message);
   if(!res.ok) throw new Error(json.message||'성과를 읽지 못했습니다');
   return json;
@@ -5205,12 +5200,7 @@ const AD_BRANDS={aube:'AUBE SEOUL', vivicate:'VIVICATE'};
 const AD={ cache:{}, token:{} };
 const adKey=(bid,ym)=>bid+'|'+ym;
 async function apiAds(brand, ym){
-  const headers={'Content-Type':'application/json'};
-  if(GAUTH.token) headers['Authorization']='Bearer '+GAUTH.token;
-  else if(SHARE_KEY) headers['X-Share-Key']=encodeURIComponent(SHARE_KEY);
-  else if(EMBED&&EMBED.brand) headers['X-Embed-Brand']=encodeURIComponent(EMBED.brand);
-  const res=await fetch(ADS_URL,{method:'POST',headers,body:JSON.stringify({brandId:brand.id, brandName:brand.name||'', ym})});
-  const json=await res.json().catch(()=>({}));
+  const { res, json }=await authedPost(ADS_URL,{brandId:brand.id, brandName:brand.name||'', ym});
   if(res.status===401) needLogin(json&&json.message);
   if(!res.ok) throw new Error(json.message||'광고 데이터를 읽지 못했습니다');
   return json;
@@ -6382,6 +6372,20 @@ async function whoami(){
     if(GAUTH.member && DB.settings.me!==GAUTH.member){ DB.settings.me=GAUTH.member; saveUI(); render(); } }catch(e){}
 }
 /* 로그인 안 됐으면 로그인 화면 */
+/* 콘텐츠 성과·광고 요청: 구글 로그인 확인이 끝난 뒤 보내고, 토큰이 만료됐으면 한 번 새로 받아 다시 보냄 */
+async function authedPost(url, body, retried){
+  if(GAUTH.ready) await GAUTH.ready.catch(()=>{});
+  const headers={'Content-Type':'application/json'};
+  if(GAUTH.token) headers['Authorization']='Bearer '+GAUTH.token;
+  else if(SHARE_KEY) headers['X-Share-Key']=encodeURIComponent(SHARE_KEY);
+  else if(EMBED&&EMBED.brand) headers['X-Embed-Brand']=encodeURIComponent(EMBED.brand);
+  const res=await fetch(url,{method:'POST',headers,body:JSON.stringify(body)});
+  const json=await res.json().catch(()=>({}));
+  if(res.status===401 && !retried && GAUTH.client){
+    try{ const { data }=await GAUTH.client.auth.refreshSession(); if(data&&data.session){ GAUTH.token=data.session.access_token; return authedPost(url, body, true); } }catch(e){}
+  }
+  return { res, json };
+}
 function needLogin(msg){
   if(hasAuth() || SHARE_KEY || EMBED) return;
   GAUTH.error=msg||GAUTH.error||'';
@@ -6969,8 +6973,9 @@ if(SHARE_KEY){
   if(shareBrand()) window.__shareChecked=true;
   else pullBrands().catch(()=>{}).finally(()=>{ window.__shareChecked=true; render(); });
 }
+GAUTH.ready=initGoogleAuth(); /* 첫 화면이 콘텐츠·광고 탭이어도 로그인 확인 뒤에 요청하도록 먼저 시작 */
 render();
-initGoogleAuth().finally(()=>{ bootSync(); });
+GAUTH.ready.finally(()=>{ bootSync(); });
 /* 다른 탭의 변경: Realtime이 연결되면 그 신호를 받고, 아니면 5초마다 변경분만 읽음 */
 let liveSince=null, pollTimer=null, rtClient=null;
 const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','oem_inquiries_yj','visit_stats_yj'];
