@@ -3150,7 +3150,19 @@ const HOME_BRAND=()=>brandOf('ddl')?'ddl':(DB.brands[0]?.id||'__set');
 let UI={ brand: HOME_BRAND(), tab:'calendar', ym: ymOf(today) };
 const savedUI=store.get(KEY+':ui'); if(savedUI){ try{ UI=Object.assign(UI,JSON.parse(savedUI)); }catch(e){} }
 if(UI.tab==='summary') UI.tab='calendar'; /* 요약 탭은 없앰 */
-const saveUI=()=>store.set(KEY+(SHARE_KEY?':ui:share':':ui'),JSON.stringify(UI));
+/* 새로고침해도 보던 화면 그대로: 주소(#b=브랜드&t=탭&m=월)가 우선, 없으면 이 기기에 저장된 화면 */
+(()=>{ try{ const h=new URLSearchParams(location.hash.slice(1)); const hb=h.get('b'), ht=h.get('t'), hm=h.get('m');
+  if(hb){ UI.brand=hb; UI.mTab=hb==='__tasks'?'tasks':hb==='__sched'?'cal':hb==='__set'?'set':'brands'; if(UI.mTab==='brands') UI.mBrand=hb; } if(ht) UI.tab=ht; if(hm&&/^\d{4}-\d{2}$/.test(hm)) UI.ym=hm; }catch(e){} })();
+/* 브랜드 목록을 서버에서 받기 전에는 보던 브랜드가 목록에 없을 수 있어서, 받은 뒤 다시 맞춤 */
+let WANT_BRAND=UI.brand;
+function syncViewState(){ /* PC와 모바일 화면 값을 같이 맞춰서, 어느 쪽으로 열어도 같은 화면 */
+  let mob=false; try{ mob=isMobile(); }catch(e){}
+  if(mob){ if(UI.mTab==='brands'&&UI.mBrand) UI.brand=UI.mBrand; }
+  else { const b=UI.brand; if(b==='__tasks') UI.mTab='tasks'; else if(b==='__sched') UI.mTab='cal'; else if(b==='__set') UI.mTab='set'; else if(brandOf(b)){ UI.mTab='brands'; UI.mBrand=b; } }
+}
+function writeHash(){ if(SHARE_KEY||EMBED) return; if(WANT_BRAND&&UI.brand!==WANT_BRAND) return; try{ const h='#b='+encodeURIComponent(UI.brand||'')+'&t='+encodeURIComponent(UI.tab||'')+'&m='+encodeURIComponent(UI.ym||'');
+  if(location.hash!==h) history.replaceState(null,'',location.pathname+location.search+h); }catch(e){} }
+const saveUI=()=>{ if(!SHARE_KEY) syncViewState(); WANT_BRAND=null; store.set(KEY+(SHARE_KEY?':ui:share':':ui'),JSON.stringify(UI)); writeHash(); };
 
 function toast(msg,ms=2200){
   const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
@@ -6520,7 +6532,8 @@ function applyConfig(res){
   const raw=find('brands')?.properties['값']?.rich_text?.[0]?.plain_text;
   if(raw){
     const list=JSON.parse(raw);
-    if(Array.isArray(list)&&list.length){ DB.brands=list.filter(b=>!isRemovedBrand(b)); serverBrands=true; }
+    if(Array.isArray(list)&&list.length){ DB.brands=list.filter(b=>!isRemovedBrand(b)); serverBrands=true;
+      if(WANT_BRAND&&brandOf(WANT_BRAND)&&UI.brand!==WANT_BRAND){ UI.brand=WANT_BRAND; if(UI.mTab==='brands') UI.mBrand=WANT_BRAND; } WANT_BRAND=null; }
   }
   const iraw=find('inquiries')?.properties['값']?.rich_text?.[0]?.plain_text;
   if(iraw){ try{ DB.settings.inq=JSON.parse(iraw); }catch(e){} }
@@ -6743,6 +6756,7 @@ function mSortStart(list,card,y0){
 }
 function bind(){
   setTimeout(mSortInit,0);
+  writeHash();
   document.querySelectorAll('[data-brand]').forEach(el=>el.onclick=()=>{
     UI.brand=el.dataset.brand; UI.tab='calendar';
     saveUI(); render();
