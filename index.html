@@ -1723,7 +1723,9 @@ html body #view table.sv-crwhy,html body #view table.sv-crrate{table-layout:fixe
 #view .sv-cr .sv-why:hover{border-color:var(--line)}
 #view .sv-cr .sv-why:focus{border-color:var(--ink);background:#fff}
 #view .sv-cr .sv-why-na{color:var(--mut)}
-#view .sv-cr th.sv-c,#view .sv-cr td.sv-c{text-align:center}
+html body #view .sv-cr th.sv-c,html body #view .sv-cr td.sv-c{text-align:center !important}
+html body #view .sv-cr input.sv-why{font-size:12px !important;font-weight:400;color:var(--ink)}
+html body #view .sv-cr input.sv-why::placeholder{font-size:12px;font-weight:400;color:var(--mut)}
 #view .sv-cr .sv-done{display:inline-flex;white-space:nowrap;align-items:center;gap:6px;font:500 12px/1 var(--sans);color:var(--mut);cursor:pointer}
 #view .sv-cr .sv-done input{width:15px;height:15px;margin:0;accent-color:var(--ink)}
 #view .sv-cr .sv-done.is-on{color:var(--ink);font-weight:600}
