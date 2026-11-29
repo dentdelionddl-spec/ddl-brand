@@ -5466,7 +5466,7 @@ function salesView(){
         return `<tr><td class="sv-day ${w===0?'sun':''}">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))} <em>${'일월화수목금토'[w]}</em></td><td>${esc(d.channel)}</td>
           <td class="num sv-ref">${d.cancel?won(d.cancel):''}</td><td class="num sv-ref">${d.ret?won(d.ret):''}</td><td class="num sv-ref">${d.exch?won(d.exch):''}</td>
           <td class="num sv-l"><b>${won(refOf(d))}</b></td>
-          <td class="sv-c"><label class="sv-done ${d.refundDone?'is-on':''}"><input type="checkbox" data-rdone="${d.id}" ${d.refundDone?'checked':''} />${d.refundDone?'완료':'예정'}</label></td>
+          <td class="sv-c"><label class="sv-done ${d.refundDone?'is-on':''}"><input type="checkbox" data-rdone="${d.id}" ${d.refundDone?'checked':''} /></label></td>
           <td class="sv-l">${why('cancelWhy',d.cancelWhy,d.cancel)}</td><td>${why('refundWhy',d.refundWhy,Number(d.ret||0)+Number(d.exch||0))}</td></tr>`; }).join('')
         :`<tr class="sv-auto"><td colspan="9">일별 · 유통사별 입력표에 주문취소 · 반품 · 교환을 넣으면 여기에 줄이 생겨요</td></tr>`}</tbody>
     </table>
