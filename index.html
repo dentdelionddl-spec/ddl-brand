@@ -6959,9 +6959,10 @@ function act(a){
   }
 }
 
-/* 새로 접속하면 항상 홈 화면부터 */
+/* 새로 접속하면 홈 화면부터. 새로고침이거나 주소에 화면(#b=…)이 있으면 보던 화면 그대로 */
+const KEEP_VIEW=(()=>{ try{ if(/(^|[#&])b=/.test(location.hash)) return true; const n=performance.getEntriesByType('navigation')[0]; return !!n&&n.type==='reload'; }catch(e){ return false; } })();
 if(SHARE_KEY){ document.body.classList.add('share'); UI.tab='calendar'; UI.mTab='brands'; UI.ym=ymOf(today); }
-else if(!EMBED){ UI.brand='__home'; UI.ym=ymOf(today); UI.thrPast=false; UI.linkDone=false; saveUI(); }
+else if(!EMBED&&!KEEP_VIEW){ UI.brand='__home'; UI.ym=ymOf(today); UI.thrPast=false; UI.linkDone=false; saveUI(); }
 /* 공유 링크: 브랜드 목록만 먼저 받아서 바로 화면을 띄우고, 나머지 데이터는 이어서 채움 */
 bootFromCache(); /* 저장해 둔 서버 데이터가 있으면 브랜드 목록도 거기서 — 아래 확인에 따로 서버를 부르지 않음 */
 if(SHARE_KEY){
