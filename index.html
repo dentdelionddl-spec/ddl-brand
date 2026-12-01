@@ -7209,7 +7209,7 @@ render();
 GAUTH.ready.finally(()=>{ bootSync(); });
 /* 다른 탭의 변경: Realtime이 연결되면 그 신호를 받고, 아니면 5초마다 변경분만 읽음 */
 let liveSince=null, pollTimer=null, rtClient=null;
-const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','oem_inquiries_yj','visit_stats_yj'];
+const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','order_refunds','oem_inquiries_yj','visit_stats_yj'];
 function startPollLoop(){
   if(pollTimer) return;
   pollTimer=setInterval(()=>{ pollChanges().catch(()=>{}); }, POLL_MS);
