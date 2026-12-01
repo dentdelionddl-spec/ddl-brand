@@ -456,3 +456,139 @@ test('admin password is no longer accepted; non-member Google accounts are refus
   assert.equal(team.body.member, '승호');
   delete process.env.ADMIN_KEY;
 });
+
+/* ---------- 주문 단위 환불 (order_refunds) ---------- */
+function htmlFn(name) {
+  const start = HTML.indexOf('function ' + name + '(');
+  assert.ok(start > 0, name + ' not found in index.html');
+  const end = HTML.indexOf('\n}\n', start);
+  return HTML.slice(start, end + 2);
+}
+
+test('refunds properties round-trip into columns and back', () => {
+  const spec = TABLES.refunds;
+  assert.equal(spec.view, 'order_refunds');
+  assert.equal(spec.softDelete, true);
+  const props = {
+    '항목': { title: [{ text: { content: 'AUBE SEOUL #1084 반품' } }] },
+    '브랜드': { select: { name: 'AUBE SEOUL' } }, '채널': { select: { name: '쇼피파이' } },
+    '주문번호': { rich_text: [{ text: { content: '#1084' } }] }, '반품번호': { rich_text: [{ text: { content: '#1084-R1' } }] },
+    '주문일': { date: { start: '2026-11-24' } }, '유형': { select: { name: '반품' } },
+    '상품금액': { number: 254100 }, '차감': { number: 0 }, '금액': { number: 254100 },
+    '상태': { select: { name: '완료' } }, '환불완료일': { date: { start: '2026-12-01' } },
+    '사유': { rich_text: [{ text: { content: '사이즈' } }] }, '품목': { rich_text: [{ text: { content: '링 1' } }] },
+    '입력자': { rich_text: [{ text: { content: '승호' } }] }, '출처': { rich_text: [{ text: { content: '화면 입력' } }] },
+    '로컬ID': { rich_text: [{ text: { content: 'local-1' } }] },
+  };
+  const cols = columnsFromProperties(spec, props, null);
+  assert.equal(cols['브랜드'], 'AUBE SEOUL');
+  assert.equal(cols['주문번호'], '#1084');
+  assert.equal(cols['반품번호'], '#1084-R1');
+  assert.equal(cols['주문일_start'], '2026-11-24');
+  assert.equal(cols['유형'], '반품');
+  assert.equal(cols['금액'], 254100);
+  assert.equal(cols['상태'], '완료');
+  assert.equal(cols['환불완료일_start'], '2026-12-01');
+  assert.equal(cols['로컬id'], 'local-1');
+  const page = rowToPage(spec, { notion_page_id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', ...cols });
+  const P = page.properties;
+  assert.equal(P['주문번호'].rich_text[0].plain_text, '#1084');
+  assert.equal(P['주문일'].date.start, '2026-11-24');
+  assert.equal(P['환불완료일'].date.start, '2026-12-01');
+  assert.equal(P['금액'].number, 254100);
+  assert.equal(P['상태'].select.name, '완료');
+  assert.equal(P['로컬ID'].rich_text[0].plain_text, 'local-1');
+  /* 예정으로 되돌리면 완료일은 비움 */
+  const back = columnsFromProperties(spec, { '상태': { select: { name: '예정' } }, '환불완료일': { date: null } }, { properties: props });
+  assert.equal(back['상태'], '예정');
+  assert.equal(back['환불완료일_start'], null);
+});
+
+test('refunds are admin only: not in share or embed tables', () => {
+  const src = fs.readFileSync(new URL('../api/notion.js', import.meta.url), 'utf8');
+  const share = /const SHARE_DBS = \[([^\]]*)\]/.exec(src)[1];
+  const embed = /const EMBED_DBS = \[([^\]]*)\]/.exec(src)[1];
+  assert.ok(!share.includes('refunds') && !embed.includes('refunds'));
+});
+
+test('order refunds: done / planned per order, warning when daily cells differ', () => {
+  const refundDayCalc = new Function(htmlFn('refundDayCalc') + '\nreturn refundDayCalc;')();
+  const day = { cancel: 249090, ret: 615700, exch: 0, refundDone: false };
+  const orders = [
+    { order: '#1093', type: '주문취소', amount: 249090, state: '완료' },
+    { order: '#1081', type: '반품', amount: 107500, state: '완료' },
+    { order: '#1084', type: '반품', amount: 254100, state: '예정' },
+    { order: '#1092', type: '반품', amount: 254100, state: '예정' },
+  ];
+  const c = refundDayCalc(day, orders);
+  assert.equal(c.orders, true);
+  assert.equal(c.done, 356590);
+  assert.equal(c.plan, 508200);
+  assert.equal(c.nDone, 2);
+  assert.equal(c.nPlan, 2);
+  assert.equal(c.warn, false);
+
+  const missing = refundDayCalc(day, orders.filter((o) => o.order !== '#1084'));
+  assert.equal(missing.warn, true);
+  assert.equal(missing.diff.ret, 254100);
+  assert.equal(missing.diff.cancel, 0);
+
+  /* 철회는 합계에서 빠짐 */
+  const withVoid = refundDayCalc(day, [...orders, { order: '#1080', retName: '#1080-R1', type: '반품', amount: 50000, state: '철회' }]);
+  assert.equal(withVoid.done, 356590);
+  assert.equal(withVoid.plan, 508200);
+  assert.equal(withVoid.warn, false);
+
+  /* 주문 기록이 없는 날은 예전처럼 환불완료 체크 */
+  assert.deepEqual([refundDayCalc(day, []).done, refundDayCalc(day, []).plan], [0, 864790]);
+  const checked = refundDayCalc({ ...day, refundDone: true }, []);
+  assert.deepEqual([checked.orders, checked.done, checked.plan, checked.warn], [false, 864790, 0, false]);
+});
+
+test('order refunds do not touch net sales, P&L or the daily save keys', () => {
+  /* refOf · netOf는 일별 칸만 봄 (주문 기록과 무관) */
+  assert.ok(HTML.includes("const refOf=d=>Number(d&&d.cancel||0)+Number(d&&d.ret||0)+Number(d&&d.exch||0);"));
+  assert.ok(HTML.includes("const netOf=d=>Number(d&&d.amount||0)-refOf(d);"));
+  const daily = /  daily:\{ db:'daily',[\s\S]*?'로컬ID':\{rich_text:\[\{text:\{content:d\.id\}\}\]\} \}\) \},/.exec(HTML);
+  assert.ok(daily, 'daily save mapping unchanged');
+  assert.ok(!daily[0].includes('refunds'));
+});
+
+test('missing order_refunds table: bootstrap reports it, changes still succeed, update still finds other rows', async () => {
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
+  resetAuthCache();
+  const missing = () => jsonResponse({ code: '42P01', message: 'relation "public.order_refunds" does not exist' }, 404);
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/rest/v1/order_refunds')) return missing();
+    return jsonResponse([]);
+  };
+  const boot = resMock();
+  await handler(req({ action: 'bootstrap', database_ids: [TABLES.daily.id, TABLES.refunds.id] }, TEAM), boot);
+  assert.equal(boot.statusCode, 200);
+  assert.ok(boot.body.results.daily);
+  assert.ok(boot.body.errors.refunds);
+
+  const ch = resMock();
+  await handler(req({ action: 'changes', since: '2026-12-01T00:00:00.000Z' }, TEAM), ch);
+  assert.equal(ch.statusCode, 200);
+  assert.ok(ch.body.upserts.daily);
+  assert.equal(ch.body.upserts.refunds, undefined);
+  assert.ok(ch.body.errors.refunds);
+
+  /* 다른 표의 수정은 새 표가 없어도 됨 */
+  const id = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
+  global.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.includes('/rest/v1/order_refunds')) return missing();
+    if (u.includes('/rest/v1/daily_sales') && (!opts.method || opts.method === 'GET')) {
+      return jsonResponse([{ notion_page_id: id, '브랜드': 'AUBE SEOUL', properties: {} }]);
+    }
+    if (u.includes('/rest/v1/daily_sales')) return jsonResponse([{ notion_page_id: id, '브랜드': 'AUBE SEOUL', '매출': 1, properties: {} }]);
+    return jsonResponse([]);
+  };
+  const up = resMock();
+  await handler(req({ action: 'update', page_id: id, properties: { '매출': { number: 1 } } }, TEAM), up);
+  assert.equal(up.statusCode, 200);
+});

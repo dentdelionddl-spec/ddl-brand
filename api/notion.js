@@ -132,14 +132,23 @@ export default async function handler(req, res) {
       const keys = Object.keys(TABLES).filter((key) => !who.scope || scopeAllows(who, key));
       const upserts = {};
       const deleted = {};
+      const errors = {};
       await Promise.all(keys.map(async (key) => {
-        const pages = await listRows(key, since ? { since } : {});
+        let pages;
+        try {
+          pages = await listRows(key, since ? { since } : {});
+        } catch (e) {
+          /* 아직 만들지 않은 선택 표(주문별 환불 등)가 없다고 변경분 전체를 실패시키지 않음 */
+          if (!TABLES[key].optional) throw e;
+          errors[key] = e.message || String(e);
+          return;
+        }
         const live = pages.filter((p) => !p.archived);
         const gone = pages.filter((p) => p.archived);
         upserts[key] = who.scope ? scopeRows(who, key, live) : live;
         deleted[key] = (who.scope ? scopeRows(who, key, gone) : gone).map((p) => p.id);
       }));
-      return reply(req, res, 200, { now: nextSince, upserts, deleted });
+      return reply(req, res, 200, { now: nextSince, upserts, deleted, ...(Object.keys(errors).length ? { errors } : {}) });
     }
 
     if (action === 'upload') {

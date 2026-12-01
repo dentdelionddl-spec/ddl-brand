@@ -1730,6 +1730,31 @@ html body #view .sv-cr input.sv-why::placeholder{font-size:12px;font-weight:400;
 #view .sv-cr .sv-done input{width:15px;height:15px;margin:0;accent-color:var(--ink)}
 #view .sv-cr .sv-done.is-on{color:var(--ink);font-weight:600}
 #view .sv-one .sv-rsum{color:var(--alert);font-weight:600}
+/* 주문 취소 · 환불: 주문별 보기 */
+#view .sv-cr .card__hd{flex-wrap:wrap;height:auto !important;min-height:52px;gap:10px}
+html body #view table.sv-ord{table-layout:fixed !important;width:100% !important}
+#view .sv-cr .sv-obadge{border:1px solid var(--line);background:#FFF7E6;color:#8A5A00;border-radius:999px;padding:3px 9px;font:600 11px/1.3 var(--sans);white-space:nowrap;cursor:pointer}
+#view .sv-cr .sv-obadge.is-all{background:rgba(17,18,20,.05);color:var(--ink)}
+#view .sv-cr tr.sv-owarn td{padding-top:0 !important;border-top:0 !important;font:600 12px/1.5 var(--sans);color:var(--alert)}
+#view .sv-cr tr.sv-owarn em{font-style:normal;font-weight:400;color:var(--mut)}
+#view .sv-cr .sv-ost{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+#view .sv-cr .sv-ost button{border:0;background:transparent;padding:4px 10px;font:500 12px/1.2 var(--sans);color:var(--mut);cursor:pointer}
+#view .sv-cr .sv-ost button+button{border-left:1px solid var(--line)}
+#view .sv-cr .sv-ost button.is-on.sv-ost--plan{background:#FFF1D6;color:#8A5A00;font-weight:600}
+#view .sv-cr .sv-ost button.is-on.sv-ost--done{background:var(--ink);color:#fff;font-weight:600}
+#view .sv-cr .sv-ost button.is-on.sv-ost--void{background:rgba(17,18,20,.08);color:var(--ink);font-weight:600}
+#view .sv-cr tr.is-void td{color:var(--mut)}
+#view .sv-cr tr.is-void .sv-oamt{text-decoration:line-through;color:var(--mut)}
+html body #view .sv-cr input.sv-oamt{text-align:right}
+#view .sv-cr .sv-osub{font-size:11px;color:var(--mut);margin-top:2px}
+#view .sv-cr .sv-otxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .sv-cr .sv-oedit{padding:0 10px !important;min-width:0 !important}
+html body #view .sv-cr td:last-child:has(.sv-oedit){overflow:visible !important;text-overflow:clip !important}
+#view .sv-cr .sv-ordwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){html body #view table.sv-ord{min-width:960px !important}}
+#view .sv-cr [data-oadd]:disabled{opacity:.45;cursor:not-allowed}
+.modal .f span em.sv-why-na{font-style:normal;font-weight:400;margin-left:4px}
+#view .sv-cr .sv-onote{padding:14px 16px;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:var(--mut)}
 #view .sv-one .sv-net b{font-weight:700}
 #view .sv-one .sv-net b.is-bad{color:var(--alert)}
 #view .sv-grid th .sv-dot{margin-right:6px}
@@ -3014,7 +3039,8 @@ const NOTION_DB={
   config:'46b8ab2d1ddc47f7b5f8c0bfa4748ab9',
   refs:'ae4c78c3a8324090b2617774d9ae3f01',
   stats:'691bda8c1aec4253964f2adda0e18c05',
-  daily:'c0a051c168524e599f630c949a78f985' /* 일별 매출 (유통사별) */
+  daily:'c0a051c168524e599f630c949a78f985', /* 일별 매출 (유통사별) */
+  refunds:'185ddf6b74b93f6eb1abac1531a94407' /* 주문 단위 취소·반품·교환 (관리자만) */
 };
 const PROXY_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/notion'
@@ -3031,13 +3057,13 @@ const blank = () => ({
   v:1,
   settings:{ workerUrl:PROXY_URL, db:{...NOTION_DB}, lastSync:null },
   brands: JSON.parse(JSON.stringify(SEED_BRANDS)),
-  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[]
+  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[], refunds:[]
 });
 
 let DB = blank();
 try{ const me=JSON.parse(store.get(KEY+':me')||'null'); if(typeof me==='string') DB.settings.me=me; }catch(e){}
 let dataGen=0;
-for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily']) if(!Array.isArray(DB[k])) DB[k]=[];
+for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds']) if(!Array.isArray(DB[k])) DB[k]=[];
 if(!DB.settings) DB.settings=blank().settings;
 if(!DB.settings.db) DB.settings.db={...NOTION_DB};
 if(DB.settings.dbv!==3){ DB.settings.db={...DB.settings.db, ...NOTION_DB}; DB.settings.dbv=3; }
@@ -3078,7 +3104,7 @@ const isReady=()=>LOAD.state==='ready';
    서버에서 성공적으로 읽은 데이터만 저장한다. 기본값(SEED_BRANDS 등)·아직 저장 안 된 수정은 절대 넣지 않는다.
    다시 열면 이 캐시를 바로 보여주고(쓰기 잠금), 최신 데이터가 오면 조용히 바꿔 끼운다. */
 const SNAP_V=1, SNAP_MAX_AGE=7*24*3600*1000;
-const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily'];
+const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds'];
 let serverBrands=false, snapTimer=null;
 function snapKey(){
   const h=str=>{ let x=5381; for(const c of String(str)) x=((x<<5)+x+c.charCodeAt(0))|0; return (x>>>0).toString(36); };
@@ -3101,6 +3127,7 @@ function loadSnap(){
     const raw=localStorage.getItem(snapKey()); if(!raw) return false;
     const o=JSON.parse(raw);
     if(!o || o.v!==SNAP_V || !(Date.now()-o.t<SNAP_MAX_AGE) || !Array.isArray(o.brands) || !o.brands.length) return false;
+    if(!Array.isArray(o.refunds)) o.refunds=[]; /* 주문별 환불이 생기기 전에 저장된 캐시도 그대로 씀 */
     for(const k of SNAP_ARR) if(!Array.isArray(o[k])) return false;
     DB.brands=o.brands.filter(b=>!isRemovedBrand(b));
     for(const k of SNAP_ARR) DB[k]=o[k];
@@ -3213,6 +3240,26 @@ const dailyOf=(bid,ym)=>DB.daily.filter(d=>d.brandId===bid&&inMonth(d.date,ym));
 /* amount = 결제 매출, cancel = 주문 취소, ret = 반품, exch = 교환, 환불 = 셋의 합계(마지막 단계), 순매출 = amount − 환불. 화면의 매출·손익은 모두 순매출 기준 */
 const refOf=d=>Number(d&&d.cancel||0)+Number(d&&d.ret||0)+Number(d&&d.exch||0);
 const netOf=d=>Number(d&&d.amount||0)-refOf(d);
+/* ---------- 주문 단위 취소·반품·교환 (DB.refunds) ----------
+   날짜 키는 주문일. 상태 예정·완료·철회(철회는 합계에서 뺌). 일별 칸(cancel·ret·exch)은 그대로 두고 대조만 함 */
+let REFUNDS_ERR='';
+const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const refundsOf=(bid,ym)=>(DB.refunds||[]).filter(o=>o.brandId===bid&&inMonth(o.date,ym));
+const canOrderRefunds=()=>hasAuth() && !SHARE_KEY && !EMBED;
+/* 한 (브랜드·채널·날짜)의 완료·예정·차이. day = 일별 행(없으면 null), orders = 그 날 그 채널의 주문 기록 전부.
+   주문 기록이 없으면 예전처럼 환불완료 체크로 계산 */
+function refundDayCalc(day, orders){
+  const dc=Number(day&&day.cancel||0), dr=Number(day&&day.ret||0), dx=Number(day&&day.exch||0), tot=dc+dr+dx;
+  const list=Array.isArray(orders)?orders:[];
+  if(!list.length){ const done=day&&day.refundDone?tot:0; return {orders:false, done, plan:tot-done, nDone:0, nPlan:0, diff:{cancel:0,ret:0,exch:0}, warn:false}; }
+  const live=list.filter(o=>o.state!=='철회');
+  const amt=o=>Number(o.amount||0);
+  const sumT=t=>live.filter(o=>o.type===t).reduce((a,o)=>a+amt(o),0);
+  const doneL=live.filter(o=>o.state==='완료'), planL=live.filter(o=>o.state!=='완료');
+  const diff={cancel:dc-sumT('주문취소'), ret:dr-sumT('반품'), exch:dx-sumT('교환')};
+  return {orders:true, done:doneL.reduce((a,o)=>a+amt(o),0), plan:planL.reduce((a,o)=>a+amt(o),0),
+    nDone:doneL.length, nPlan:planL.length, diff, warn:!!(diff.cancel||diff.ret||diff.exch)};
+}
 const rateOf=(part,base)=>base?(Math.round(part/base*1000)/10).toFixed(1)+'%':'—';
 const dayRec=(bid,ds,ch)=>DB.daily.find(d=>d.brandId===bid&&d.date===ds&&d.channel===ch);
 const dayAmt=(bid,ds,ch)=>netOf(dayRec(bid,ds,ch));
@@ -5217,6 +5264,81 @@ function fillPlanFromPaste(){
   if(r.body) $('#p_body').value=r.body;
   toast(`정리했습니다 · 레퍼런스 ${r.refs? r.refs.split('\n').length:0}개`,2200);
 }
+/* 주문별 보기: 그 달 그 브랜드 주문 기록. 상태는 바로 바꾸고, 금액·완료일은 표에서 고침. 나머지는 줄의 편집 버튼 */
+function orderRefundTable(list, sumOf, chs){
+  if(REFUNDS_ERR) return `<div class="sv-onote">주문별 기록 표가 아직 준비되지 않았어요. DB 마이그레이션(order_refunds)을 적용하면 여기서 주문 한 건씩 기록할 수 있어요. 날짜별 표와 숫자는 그대로예요.</div>`;
+  const md=ds=>`${Number(ds.slice(5,7))}/${Number(ds.slice(8))}`;
+  const stBtn=(o,st)=>`<button type="button" class="${o.state===st?'is-on':''} sv-ost--${st==='완료'?'done':st==='철회'?'void':'plan'}" data-ostate="${o.id}|${st}">${st}</button>`;
+  return `<div class="sv-ordwrap"><table class="dt sv-ord">
+    <colgroup><col style="width:70px"><col style="width:96px"><col style="width:120px"><col style="width:76px"><col style="width:118px"><col style="width:168px"><col style="width:138px"><col><col style="width:64px"><col style="width:84px"></colgroup>
+    <thead><tr><th>주문일</th><th>유통사</th><th>주문번호</th><th>유형</th><th class="num">금액</th><th class="sv-c">상태</th><th>환불완료일</th><th>사유</th><th>입력자</th><th></th></tr></thead>
+    <tbody>${list.length?list.map(o=>`<tr class="${o.state==='철회'?'is-void':''}">
+      <td class="sv-day">${md(o.date)}</td><td>${esc(o.channel)}${chs.includes(o.channel)?'':' <em class="sv-why-na">(채널 목록에 없음)</em>'}</td>
+      <td><b>${esc(o.order)}</b>${o.retName?`<div class="sv-osub">${esc(o.retName)}</div>`:''}</td>
+      <td>${esc(o.type)}</td>
+      <td class="num"><input class="sv-why sv-oamt" inputmode="numeric" value="${won(o.amount)}" data-oamt="${o.id}" aria-label="금액" /></td>
+      <td class="sv-c"><div class="sv-ost">${stBtn(o,'예정')}${stBtn(o,'완료')}${stBtn(o,'철회')}</div></td>
+      <td>${o.state==='완료'?`<input class="sv-why" type="date" value="${esc(o.doneDate||'')}" data-odone="${o.id}" aria-label="환불완료일" />`:'<span class="sv-why-na">—</span>'}</td>
+      <td class="sv-otxt" title="${esc(o.why||'')}">${esc(o.why||'')}${o.items?`<div class="sv-osub">${esc(o.items)}</div>`:''}</td>
+      <td>${esc(o.by||'')}</td>
+      <td class="sv-c"><button type="button" class="btn btn--sm sv-oedit" data-oedit="${o.id}">편집</button></td></tr>`).join('')
+      :`<tr class="sv-auto"><td colspan="10">이 달 주문 기록이 없어요 · 주문 추가로 한 건씩 넣으면 그 날의 완료 · 예정이 주문 기준으로 계산돼요</td></tr>`}</tbody>
+    ${list.length?`<tfoot><tr><td colspan="4">합계 ${list.length}건</td><td class="num">${won(sumOf('예정')+sumOf('완료'))}</td><td colspan="5">완료 ${won(sumOf('완료'))} · 예정 ${won(sumOf('예정'))}${sumOf('철회')?` · 철회 ${won(sumOf('철회'))} (합계에서 뺌)`:''}</td></tr></tfoot>`:''}
+  </table></div>`;
+}
+function orderRefundModal(id){
+  if(!canOrderRefunds() || REFUNDS_ERR) return;
+  const b=brandOf(UI.brand); if(!b) return;
+  const isNew=!id;
+  const chs=monthChannels(b.id,UI.ym);
+  const o=isNew? {id:uid(), brandId:b.id, channel:(chs.includes('쇼피파이')?'쇼피파이':chs[0]||''), order:'', retName:'', date:(inMonth(TODAY,UI.ym)?TODAY:UI.ym+'-01'), type:'반품', itemAmt:'', deduct:0, amount:0, state:'예정', doneDate:'', why:'', items:'', by:'', src:'화면 입력'}
+    : DB.refunds.find(x=>x.id===id);
+  if(!o) return;
+  const num=v=>{ const n=Number(String(v==null?'':v).replace(/[^\d.-]/g,'')); return Number.isFinite(n)?n:NaN; };
+  modal({
+    title:isNew?'주문 추가':'주문 편집',
+    body:`<div class="row2">
+        <label class="f"><span>주문일</span><input id="o_date" type="date" value="${esc(o.date)}" /></label>
+        <label class="f"><span>유통사</span><select id="o_ch">${opt(chs.includes(o.channel)||!o.channel?chs:[...chs,o.channel],o.channel)}</select></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>주문번호</span><input id="o_order" type="text" value="${esc(o.order)}" placeholder="#1084" /></label>
+        <label class="f"><span>유형</span><select id="o_type">${opt(['주문취소','반품','교환'],o.type)}</select></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>금액 <em class="sv-why-na">순매출에서 빼는 금액 · 완료면 실제 환불액</em></span><input id="o_amt" inputmode="numeric" value="${won(o.amount)}" /></label>
+        <label class="f"><span>상태</span><select id="o_state">${opt(['예정','완료','철회'],o.state)}</select></label>
+      </div>
+      <div class="row2">
+        <label class="f"><span>환불완료일 <em class="sv-why-na">완료일 때 · 비우면 오늘</em></span><input id="o_done" type="date" value="${esc(o.doneDate||'')}" /></label>
+        <label class="f"><span>반품번호 (선택)</span><input id="o_ret" type="text" value="${esc(o.retName||'')}" placeholder="#1084-R1" /></label>
+      </div>
+      <label class="f"><span>사유</span><input id="o_why" type="text" value="${esc(o.why||'')}" /></label>
+      <div class="row2">
+        <label class="f"><span>상품금액 (선택)</span><input id="o_item" inputmode="numeric" value="${o.itemAmt===''||o.itemAmt==null?'':won(o.itemAmt)}" /></label>
+        <label class="f"><span>차감 (선택)</span><input id="o_ded" inputmode="numeric" value="${o.deduct?won(o.deduct):''}" /></label>
+      </div>
+      <label class="f"><span>품목 (선택)</span><input id="o_items" type="text" value="${esc(o.items||'')}" /></label>
+      <p class="sv-why-na" style="margin:4px 0 0;font-size:12px">고객 이름 · 연락처 · 주소는 넣지 마세요. 날짜는 취소 · 환불 처리일이 아니라 주문일이에요.</p>`,
+    onSave:()=>{
+      const date=$('#o_date').value, order=$('#o_order').value.trim(), amt=num($('#o_amt').value);
+      const type=$('#o_type').value, ch=$('#o_ch').value, state=$('#o_state').value, retName=$('#o_ret').value.trim();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('주문일을 넣어 주세요',2400); return false; }
+      if(!order){ toast('주문번호를 넣어 주세요',2400); return false; }
+      if(!(amt>=0)){ toast('금액은 0 이상 숫자로 넣어 주세요',2600); return false; }
+      const dup=DB.refunds.find(x=>x!==o && x.brandId===o.brandId && x.channel===ch && x.order===order && x.type===type && (x.retName||'')===retName);
+      if(dup){ toast('같은 주문 · 유형 · 반품번호 기록이 이미 있어요 (부분 반품이면 반품번호를 다르게)',3600); return false; }
+      const item=$('#o_item').value.trim(), ded=$('#o_ded').value.trim();
+      Object.assign(o,{date, channel:ch, order, type, amount:amt, state, retName,
+        doneDate: state==='완료' ? ($('#o_done').value||o.doneDate||kstToday()) : '',
+        why:$('#o_why').value.trim(), items:$('#o_items').value.trim(),
+        itemAmt: item===''?'':(Number.isFinite(num(item))?num(item):''), deduct: ded===''?0:(Number.isFinite(num(ded))?num(ded):0)});
+      if(isNew){ o.by=GAUTH.member||DB.settings.me||''; DB.refunds.push(o); }
+      o.dirty=true;
+    },
+    onDelete:isNew?null:()=>{ notionDrop(o); DB.refunds=DB.refunds.filter(x=>x!==o); }
+  });
+}
 function costModal(id){
   const isNew=!id;
   const c=isNew? {id:uid(),brandId:UI.brand,ym:UI.ym,kind:'원가',name:'',amount:''}
@@ -5418,9 +5540,23 @@ function salesView(){
   const svCh=chs.includes(UI.svCh)?UI.svCh:'';
   /* 주문 취소 · 환불: 유통사별 비율과 사유 */
   const mrecs=dailyOf(b.id,ym);
-  const crRows=chs.map(ch=>{ const rs=mrecs.filter(d=>d.channel===ch); const sm=f=>rs.reduce((a,d)=>a+Number(d[f]||0),0); const dn=rs.filter(d=>d.refundDone).reduce((a,d)=>a+refOf(d),0); return {ch,a:sm('amount'),c:sm('cancel'),rt:sm('ret'),x:sm('exch'),t:sm('cancel')+sm('ret')+sm('exch'),dn}; });
-  const crT=crRows.reduce((t,r)=>({a:t.a+r.a,c:t.c+r.c,rt:t.rt+r.rt,x:t.x+r.x,t:t.t+r.t,dn:t.dn+r.dn}),{a:0,c:0,rt:0,x:0,t:0,dn:0});
-  const crRecs=mrecs.filter(d=>refOf(d)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:chs.indexOf(x.channel)-chs.indexOf(y.channel));
+  /* 주문 기록이 있는 (채널·날짜)는 완료·예정을 주문 기준으로, 없으면 예전처럼 환불완료 체크로 */
+  const ords=canOrderRefunds()?refundsOf(b.id,ym):[];
+  const ordBy={}; ords.forEach(o=>{ const k=o.channel+'|'+o.date; (ordBy[k]=ordBy[k]||[]).push(o); });
+  const crCalc=(ch,ds)=>refundDayCalc(mrecs.find(d=>d.channel===ch&&d.date===ds)||null, ordBy[ch+'|'+ds]||[]);
+  const crRows=chs.map(ch=>{ const rs=mrecs.filter(d=>d.channel===ch); const sm=f=>rs.reduce((a,d)=>a+Number(d[f]||0),0);
+    const dates=new Set([...rs.map(d=>d.date), ...ords.filter(o=>o.channel===ch).map(o=>o.date)]);
+    let dn=0, pl=0; dates.forEach(ds=>{ const c=crCalc(ch,ds); dn+=c.done; pl+=c.plan; });
+    return {ch,a:sm('amount'),c:sm('cancel'),rt:sm('ret'),x:sm('exch'),t:sm('cancel')+sm('ret')+sm('exch'),dn,pl}; });
+  const crT=crRows.reduce((t,r)=>({a:t.a+r.a,c:t.c+r.c,rt:t.rt+r.rt,x:t.x+r.x,t:t.t+r.t,dn:t.dn+r.dn,pl:t.pl+r.pl}),{a:0,c:0,rt:0,x:0,t:0,dn:0,pl:0});
+  const crRecs=mrecs.filter(d=>refOf(d));
+  { const have=new Set(crRecs.map(d=>d.channel+'|'+d.date));
+    Object.keys(ordBy).forEach(k=>{ if(have.has(k)) return; const o=ordBy[k][0]; crRecs.push(mrecs.find(d=>d.channel===o.channel&&d.date===o.date)||{id:'',channel:o.channel,date:o.date,cancel:0,ret:0,exch:0,_ghost:true}); }); }
+  crRecs.sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:chs.indexOf(x.channel)-chs.indexOf(y.channel));
+  const crView=canOrderRefunds()&&UI.crView==='order'?'order':'day';
+  const ordM=ords.slice().sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:String(x.order).localeCompare(String(y.order),'ko',{numeric:true}));
+  const ordSum=st=>ordM.filter(o=>o.state===st).reduce((a,o)=>a+Number(o.amount||0),0);
+  const diffTxt=c=>[['주문취소',c.diff.cancel],['반품',c.diff.ret],['교환',c.diff.exch]].filter(([,v])=>v).map(([l,v])=>`${l} ${v>0?'+':'−'}${won(Math.abs(v))}`).join(' · ');
 
   return `
   <section class="card pl">
@@ -5500,24 +5636,28 @@ function salesView(){
   </section>
 
   <section class="card sv-cr">
-    <div class="card__hd"><h3>주문 취소 · 환불</h3><span class="eyebrow">${crRecs.length}건</span><span class="eyebrow" style="margin-left:auto">환불 합계 = 주문취소 + 반품 + 교환 · 비율은 매출(빼기 전) 대비 · 환불이 끝나면 완료에 체크</span></div>
+    <div class="card__hd"><h3>주문 취소 · 환불</h3><span class="eyebrow">${crView==='order'?ordM.length+'건 (주문)':crRecs.length+'건'}</span>
+      ${canOrderRefunds()?`<div class="pv-seg sv-crseg"><button type="button" class="${crView==='day'?'is-on':''}" data-crview="day">날짜별</button><button type="button" class="${crView==='order'?'is-on':''}" data-crview="order">주문별</button></div>`:''}
+      <span class="eyebrow" style="margin-left:auto">환불 합계 = 주문취소 + 반품 + 교환 · 비율은 매출(빼기 전) 대비 · ${ords.length?'주문 기록이 있는 날은 주문별 상태로 완료·예정':'환불이 끝나면 완료에 체크'}</span>
+      ${canOrderRefunds()?`<button class="btn btn--sm" data-oadd ${REFUNDS_ERR?'disabled title="주문별 기록 표가 아직 없어요"':''}>주문 추가</button>`:''}</div>
     <table class="dt sv-crrate">
       <colgroup><col><col style="width:13%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:11%"><col style="width:11%"></colgroup>
       <thead><tr><th>유통사</th><th class="num">매출</th><th class="num">주문취소</th><th class="num">반품</th><th class="num">교환</th><th class="num sv-l">환불 합계</th><th class="num">환불율</th><th class="num sv-l">환불 완료</th><th class="num">환불 예정</th></tr></thead>
-      <tbody>${crRows.map(r=>`<tr><td><b>${esc(r.ch)}</b>${old(r.ch)}</td><td class="num">${won(r.a)}</td><td class="num">${won(r.c)}</td><td class="num">${won(r.rt)}</td><td class="num">${won(r.x)}</td><td class="num sv-l"><b>${won(r.t)}</b></td><td class="num"><b>${rateOf(r.t,r.a)}</b></td><td class="num sv-l">${won(r.dn)}</td><td class="num">${won(r.t-r.dn)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>합계</td><td class="num">${won(crT.a)}</td><td class="num">${won(crT.c)}</td><td class="num">${won(crT.rt)}</td><td class="num">${won(crT.x)}</td><td class="num sv-l">${won(crT.t)}</td><td class="num">${rateOf(crT.t,crT.a)}</td><td class="num sv-l">${won(crT.dn)}</td><td class="num">${won(crT.t-crT.dn)}</td></tr></tfoot>
+      <tbody>${crRows.map(r=>`<tr><td><b>${esc(r.ch)}</b>${old(r.ch)}</td><td class="num">${won(r.a)}</td><td class="num">${won(r.c)}</td><td class="num">${won(r.rt)}</td><td class="num">${won(r.x)}</td><td class="num sv-l"><b>${won(r.t)}</b></td><td class="num"><b>${rateOf(r.t,r.a)}</b></td><td class="num sv-l">${won(r.dn)}</td><td class="num">${won(r.pl)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>합계</td><td class="num">${won(crT.a)}</td><td class="num">${won(crT.c)}</td><td class="num">${won(crT.rt)}</td><td class="num">${won(crT.x)}</td><td class="num sv-l">${won(crT.t)}</td><td class="num">${rateOf(crT.t,crT.a)}</td><td class="num sv-l">${won(crT.dn)}</td><td class="num">${won(crT.pl)}</td></tr></tfoot>
     </table>
-    <table class="dt sv-crwhy">
-      <colgroup><col style="width:92px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:84px"><col><col></colgroup>
+    ${crView==='order'?orderRefundTable(ordM,ordSum,chs):`<table class="dt sv-crwhy">
+      <colgroup><col style="width:92px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:${ords.length?122:84}px"><col><col></colgroup>
       <thead><tr><th>날짜</th><th>유통사</th><th class="num">주문취소</th><th class="num">반품</th><th class="num">교환</th><th class="num sv-l">환불 합계</th><th class="sv-c">환불 완료</th><th class="sv-l">취소 사유</th><th>반품 · 교환 사유</th></tr></thead>
-      <tbody>${crRecs.length?crRecs.map(d=>{ const w=wd(d.date), why=(f,v,on)=>on?`<input class="sv-why" type="text" value="${esc(v||'')}" placeholder="사유 입력" data-why="${d.id}" data-f="${f}" />`:'<span class="sv-why-na">—</span>';
+      <tbody>${crRecs.length?crRecs.map(d=>{ const c=crCalc(d.channel,d.date); const w=wd(d.date), why=(f,v,on)=>on?`<input class="sv-why" type="text" value="${esc(v||'')}" placeholder="사유 입력" data-why="${d.id}" data-f="${f}" />`:'<span class="sv-why-na">—</span>';
         return `<tr><td class="sv-day ${w===0?'sun':''}">${Number(d.date.slice(5,7))}/${Number(d.date.slice(8))} <em>${'일월화수목금토'[w]}</em></td><td>${esc(d.channel)}</td>
           <td class="num sv-ref">${d.cancel?won(d.cancel):''}</td><td class="num sv-ref">${d.ret?won(d.ret):''}</td><td class="num sv-ref">${d.exch?won(d.exch):''}</td>
           <td class="num sv-l"><b>${won(refOf(d))}</b></td>
-          <td class="sv-c"><label class="sv-done ${d.refundDone?'is-on':''}"><input type="checkbox" data-rdone="${d.id}" ${d.refundDone?'checked':''} /></label></td>
-          <td class="sv-l">${why('cancelWhy',d.cancelWhy,d.cancel)}</td><td>${why('refundWhy',d.refundWhy,Number(d.ret||0)+Number(d.exch||0))}</td></tr>`; }).join('')
+          <td class="sv-c">${c.orders?`<button type="button" class="sv-obadge ${c.nPlan?'':'is-all'}" data-crview="order" title="완료 ${won(c.done)}원 · 예정 ${won(c.plan)}원 · 누르면 주문별 보기">완료 ${c.nDone} / 예정 ${c.nPlan}</button>`:d._ghost?'':`<label class="sv-done ${d.refundDone?'is-on':''}"><input type="checkbox" data-rdone="${d.id}" ${d.refundDone?'checked':''} /></label>`}</td>
+          <td class="sv-l">${why('cancelWhy',d.cancelWhy,d.cancel)}</td><td>${why('refundWhy',d.refundWhy,Number(d.ret||0)+Number(d.exch||0))}</td></tr>${c.warn?`
+          <tr class="sv-owarn"><td></td><td colspan="8">⚠ 일별 칸과 주문 기록 합계가 달라요 · ${diffTxt(c)} <em>(일별 칸 − 주문 합계 · 일별 칸은 자동으로 바뀌지 않아요)</em></td></tr>`:''}`; }).join('')
         :`<tr class="sv-auto"><td colspan="9">일별 · 유통사별 입력표에 주문취소 · 반품 · 교환을 넣으면 여기에 줄이 생겨요</td></tr>`}</tbody>
-    </table>
+    </table>`}
   </section>
 
   <section class="card">
@@ -6306,6 +6446,17 @@ const KIND={
       '취소사유':{rich_text:d.cancelWhy?[{text:{content:d.cancelWhy}}]:[]}, '환불사유':{rich_text:d.refundWhy?[{text:{content:d.refundWhy}}]:[]}, '원가':{number:Number(d.cost||0)},
       '수수료':{number:Number(d.fee||0)}, '배송비':{number:Number(d.ship||0)},
       '로컬ID':{rich_text:[{text:{content:d.id}}]} }) },
+  refunds:{ db:'refunds',
+    props:o=>{ const rt=v=>({rich_text:v?[{text:{content:String(v)}}]:[]});
+      return { '항목':{title:[{text:{content:`${brandOf(o.brandId)?.name||''} ${o.order||''} ${o.type||''}`}}]},
+        '브랜드':{select:{name:brandOf(o.brandId)?.name||''}}, '채널':{select:{name:o.channel||''}},
+        '주문번호':rt(o.order), '반품번호':rt(o.retName), '주문일':{date:{start:o.date}},
+        '유형':{select:{name:o.type||'반품'}},
+        '상품금액':{number:o.itemAmt===''||o.itemAmt==null?null:Number(o.itemAmt)}, '차감':{number:Number(o.deduct||0)},
+        '금액':{number:Number(o.amount||0)}, '상태':{select:{name:o.state||'예정'}},
+        '환불완료일':{date:o.doneDate?{start:o.doneDate}:null},
+        '사유':rt(o.why), '품목':rt(o.items), '입력자':rt(o.by), '출처':rt(o.src),
+        '로컬ID':rt(o.id) }; } },
   plans:{ db:'plans',
     props:p=>({ '주제':{title:[{text:{content:p.title||''}}]}, '브랜드':{select:{name:brandOf(p.brandId)?.name||''}},
       '월':{rich_text:[{text:{content:p.ym||''}}]}, '주차':{select:{name:p.week||'1주차'}},
@@ -6595,7 +6746,7 @@ async function pullBrands(strict){
   try{ applyConfig(await api({action:'query', database_id:dbId})); }
   catch(e){ if(strict) throw e; }
 }
-const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',plans:'기획',actions:'액션플랜',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
+const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',refunds:'주문별 환불',plans:'기획',actions:'액션플랜',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
 /* 노션 읽기는 한 번에 하나만 — 이미 읽는 중이면 그 결과를 같이 기다림 */
 let __pulling=null, __lastPull=0;
 function pullAll(quiet){
@@ -6620,7 +6771,7 @@ async function __pullAll(quiet, pre, opt){
   const gen=dataGen;
   const s=DB.settings;
   let n=0;
-  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily'].map(k=>DB[k]));
+  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds'].map(k=>DB[k]));
   const before=snap();
   const txt=p=>p?.rich_text?.[0]?.plain_text||'';
   /* 여분 저장칸(properties)에 그대로 저장된 글은 plain_text 없이 text.content만 있음 */
@@ -6637,10 +6788,11 @@ const brandByName=nm=>{
   b=DB.brands.find(x=>(x.aliases||[]).some(a=>normName(a)===n)); if(b) return b.id;
   return (DB.brands[0]||{}).id;
 };
-  const __kinds = pre ? Object.keys(pre) : Object.keys(KIND).filter(k=>s.db[KIND[k].db]);
+  const __kinds = pre ? Object.keys(pre) : Object.keys(KIND).filter(k=>s.db[KIND[k].db] && !(k==='refunds' && (SHARE_KEY||EMBED)));
   const __res = pre || {};
   const __err={}; let __first=null;
-  const __fail=(k,e)=>{ if(e&&e.status===403&&(SHARE_KEY||EMBED)) return; /* 보기 전용 링크는 일부 표를 못 읽는 게 정상 */ __err[k]=String((e&&e.message)||e); if(!__first) __first=e; };
+  const __fail=(k,e)=>{ if(k==='refunds'){ REFUNDS_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 주문별 환불 표는 선택: 없거나 못 읽어도 화면은 그대로 */
+    if(e&&e.status===403&&(SHARE_KEY||EMBED)) return; /* 보기 전용 링크는 일부 표를 못 읽는 게 정상 */ __err[k]=String((e&&e.message)||e); if(!__first) __first=e; };
   let __newSince=null;
   if(!pre){
     /* 표 전부를 요청 한 번으로(서버 안에서 동시에) 읽음. 서버가 옛 버전이면 표마다 따로 읽는 방식으로 */
@@ -6687,6 +6839,7 @@ const brandByName=nm=>{
   for(const kind of __kinds){
     if(!DB[kind]) DB[kind]=[];
     const res = __res[kind]; if(!res) continue;
+    if(kind==='refunds') REFUNDS_ERR='';
     const seen=new Set((res.results||[]).filter(pg=>!pg.archived).map(pg=>pg.id));
     if(full) DB[kind]=DB[kind].filter(r=>!r.notionId || seen.has(r.notionId) || r.dirty || r._writing);
     for(const id of (res.deleted||[])) DB[kind]=DB[kind].filter(r=>r.notionId!==id && r.id!==id || r.dirty || r._writing);
@@ -6744,6 +6897,10 @@ const brandByName=nm=>{
         title:ttl(P['제목']), url:P['링크']?.url||'', memo:txt(P['메모'])}); }
       if(kind==='daily'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), date:P['날짜']?.date?.start||'',
         channel:sel(P['채널']), amount:P['매출']?.number||0, cancel:P['주문취소']?.number||0, ret:P['반품']?(P['반품'].number||0):(P['취소환불']?.number||0), exch:P['교환']?.number||0, refundDone:!!P['환불완료']?.checkbox, cancelWhy:rtx(P['취소사유']), refundWhy:rtx(P['환불사유']), cost:P['원가']?.number||0, fee:P['수수료']?.number||0, ship:P['배송비']?.number||0}); }
+      if(kind==='refunds'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), channel:sel(P['채널']), order:rtx(P['주문번호']), retName:rtx(P['반품번호']),
+        date:P['주문일']?.date?.start||'', type:sel(P['유형'])||'반품', itemAmt:P['상품금액']?.number??'', deduct:P['차감']?.number||0,
+        amount:P['금액']?.number||0, state:sel(P['상태'])||'예정', doneDate:P['환불완료일']?.date?.start||'',
+        why:rtx(P['사유']), items:rtx(P['품목']), by:rtx(P['입력자']), src:rtx(P['출처'])}); }
       if(kind==='costs'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:txt(P['월']),
         kind:sel(P['구분'])||'기타', name:ttl(P['항목']), amount:P['금액']?.number||0}); }
       if(kind==='products'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), name:ttl(P['제품명']),
@@ -6934,6 +7091,19 @@ function bind(){
   document.querySelectorAll('[data-adchseg]').forEach(el=>el.onclick=e=>{ if(e.target.closest('select')) return; UI.adCh=el.dataset.adchseg; saveUI(); render(); });
   document.querySelectorAll('[data-adch]').forEach(el=>el.onchange=()=>{ const a=DB.settings.adch=DB.settings.adch||{}; (a[UI.brand]=a[UI.brand]||{})[el.dataset.adch]=el.value; saveSnap(); render(); pushAdCh(); });
   /* 환불 완료 체크 */
+  document.querySelectorAll('[data-crview]').forEach(el=>el.onclick=()=>{ UI.crView=el.dataset.crview; saveUI(); render(); });
+  document.querySelectorAll('[data-oadd]').forEach(el=>el.onclick=()=>orderRefundModal(null));
+  document.querySelectorAll('[data-oedit]').forEach(el=>el.onclick=()=>orderRefundModal(el.dataset.oedit));
+  document.querySelectorAll('[data-ostate]').forEach(el=>el.onclick=()=>{
+    const [id,st]=el.dataset.ostate.split('|'); const o=(DB.refunds||[]).find(x=>x.id===id); if(!o||o.state===st) return;
+    o.state=st; o.doneDate = st==='완료' ? (o.doneDate||kstToday()) : ''; o.dirty=true; save(); render(); });
+  document.querySelectorAll('[data-oamt]').forEach(el=>el.onchange=()=>{
+    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.oamt); if(!o) return;
+    const n=Number(String(el.value).replace(/[^\d.]/g,'')); if(!Number.isFinite(n)||String(el.value).trim()===''){ el.value=won(o.amount); return; }
+    o.amount=n; o.dirty=true; save(); render(); });
+  document.querySelectorAll('[data-odone]').forEach(el=>el.onchange=()=>{
+    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.odone); if(!o) return;
+    o.doneDate=el.value||kstToday(); o.dirty=true; save(); render(); });
   document.querySelectorAll('[data-rdone]').forEach(el=>el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.rdone); if(!r) return; r.refundDone=el.checked; r.dirty=true; save(); render(); });
   /* 취소 · 환불 사유 */
   document.querySelectorAll('[data-why]').forEach(el=>{
