@@ -2900,6 +2900,25 @@ html:root body .mc:not(.mc--task) .mc__tag{background:color-mix(in srgb,var(--c)
 .ad-bar i{display:block;height:100%;background:#14161C}
 @media(max-width:1100px){.ad-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ad-kpi:nth-child(4){border-left:0}.ad-kpi:nth-child(n+4){border-top:1px solid var(--line2)}}
 @media(max-width:760px){.ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ad-kpi{border-left:0;border-top:1px solid var(--line2)}.ad-kpi:nth-child(-n+2){border-top:0}.ad-kpi:nth-child(even){border-left:1px solid var(--line2)}.ad-bar{display:none}}
+
+/* 스레드 글 ↔ 레퍼런스 캡처 좌우 비교 */
+html body #view .thrpair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:10px}
+html body #view .thrpair>.post{margin-bottom:0 !important}
+html body #view .thrref{border:1px dashed rgba(20,22,28,.18);border-radius:10px;background:rgba(255,255,255,.55);padding:10px 12px;display:flex;flex-direction:column;gap:8px;outline:none;min-height:120px}
+html body #view .thrref[data-thrref]{cursor:text}
+html body #view .thrref:focus,html body #view .thrref.is-over{border-color:#14161C;border-style:solid;background:#fff}
+html body #view .thrref--empty{border-color:var(--alert)}
+html body #view .thrref__hd{display:flex;align-items:center;gap:6px;font-size:12px}
+html body #view .thrref__hd i{font-style:normal;color:var(--mut)}
+html body #view .thrref__hd em{font-style:normal;color:var(--alert);font-weight:600}
+html body #view .thrref__add{margin-left:auto;font-size:12px;color:var(--mut);cursor:pointer;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:#fff}
+html body #view .thrref__g{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+html body #view .thrref__i{position:relative;line-height:0}
+html body #view .thrref__i img{width:100%;max-height:420px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#F4F5F9;display:block}
+html body #view .thrref__wait{display:block;padding:20px 0;font-size:12px;line-height:1.4;color:var(--mut);text-align:center}
+html body #view .thrref__x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,22,28,.7);color:#fff;font-size:11px;cursor:pointer;line-height:22px;padding:0}
+html body #view .thrref__drop{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.5;color:var(--mut);padding:12px}
+@media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -4971,6 +4990,31 @@ function toggleEmbed(planId, idx, url){
   box.innerHTML=`<iframe src="${e.src}" width="${e.w}" height="${e.h}" frameborder="0" scrolling="no" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowfullscreen
     style="max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>`;
 }
+/* 스레드 글마다 오른쪽 레퍼런스 캡처: 글과 나란히 비교. 붙여넣기(Ctrl/⌘+V)·끌어놓기·파일 선택 */
+function thrRefPanel(it){
+  const imgs=(it.refAtt||[]);
+  const ro=!!(EMBED&&EMBED.ro) || viewOnly();
+  return `<div class="thrref ${imgs.length?'':'thrref--empty'}" ${ro?'':`data-thrref="${it.id}" tabindex="0"`}>
+    <div class="thrref__hd"><b>레퍼런스</b>${imgs.length?`<i>${imgs.length}</i>`:'<em>미첨부</em>'}
+      ${ro?'':`<label class="thrref__add" title="이미지 파일 선택">+ 파일<input type="file" accept="image/*" multiple hidden data-thrref-file="${it.id}"></label>`}</div>
+    ${imgs.length?`<div class="thrref__g">${imgs.map((a,i)=>`<div class="thrref__i">${a.url?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="${esc(a.name||'')}"></a>`:`<span class="thrref__wait">불러오는 중</span>`}${ro?'':`<button type="button" class="thrref__x" data-thrref-del="${it.id}:${i}" title="삭제">✕</button>`}</div>`).join('')}</div>`
+      : `<div class="thrref__drop">${ro?'레퍼런스가 없습니다':'여기를 누르고 캡처를 붙여넣기 (Ctrl/⌘+V)<br>또는 이미지를 끌어다 놓기'}</div>`}
+  </div>`;
+}
+async function addThrRefs(planId, files){
+  const p=DB.plans.find(x=>x.id===planId); if(!p) return;
+  const imgs=[...files].filter(f=>/^image\//.test(f.type||''));
+  if(!imgs.length){ toast('이미지만 붙여넣을 수 있어요',2400); return; }
+  for(const f of imgs){
+    try{
+      toast('레퍼런스 올리는 중…',60000);
+      const a=await uploadAttachment(f.name?f:new File([f],'reference.png',{type:f.type}));
+      a.url=URL.createObjectURL(f);
+      p.refAtt=(p.refAtt||[]).concat([a]); p.dirty=true; save(); render();
+      toast('레퍼런스 추가됨',1800);
+    }catch(err){ toast(String(err.message||err),4000); }
+  }
+}
 function threadsView(b,ym,all){
   const list=all.filter(x=>(x.kind||'영상')==='텍스트');
   const [y,m]=ym.split('-').map(Number);
@@ -4989,7 +5033,7 @@ function threadsView(b,ym,all){
     days.push(`<div class="thr ${items.length?'':'thr--empty'} ${ds===TODAY?'thr--today':''}">
       <div class="thr__d"><b>${d}</b><span>${dow}</span>${items.length>1?`<em class="thr__c">${items.length}</em>`:''}</div>
       <div class="thr__b">
-        ${items.length? items.map(it=>`<div class="post" data-edit-plan="${it.id}">
+        ${items.length? items.map(it=>`<div class="thrpair"><div class="post" data-edit-plan="${it.id}">
             ${(it.purpose||it.axis||it.hook)?`<div class="metabox">
               ${it.purpose?`<span class="mchip mchip--p">${esc(it.purpose)}</span>`:''}
               ${it.axis?`<span class="mchip mchip--a">${esc(it.axis)}</span>`:''}
@@ -5000,7 +5044,7 @@ function threadsView(b,ym,all){
             <div class="thr__t">${esc((it.body||'').slice(0,300))}</div>
             ${(it.att||[]).filter(a=>a.url).length?`<div class="thrgal">${(it.att||[]).filter(a=>a.url).map(a=>/video/i.test(a.mime||'')?`<video src="${a.url}" controls preload="metadata"></video>`:`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="" /></a>`).join('')}</div>`:''}
             ${(it.asset||it.assetNote)?`<div class="assetbox"><span class="assetbox__k">소재</span><span class="assetbox__v">${esc(it.asset||'미정')}</span>${it.assetNote?`<span class="assetbox__n">${esc(it.assetNote)}</span>`:''}</div>`:''}
-          </div>`).join('')
+          </div>${thrRefPanel(it)}</div>`).join('')
         : '<div class="eyebrow">비어 있음</div>'}
       </div>
       <div class="thr__a"><button class="btn btn--sm" data-newthread="${ds}">${items.length?'+':'작성'}</button></div>
@@ -6274,6 +6318,7 @@ const KIND={
       ...(p.hook?{'훅유형':{select:{name:p.hook}}}:{}),
       ...(p.assetNote?{'소재 메모':{rich_text:[{text:{content:p.assetNote}}]}}:{}),
       ...(Array.isArray(p.att) && p.att.every(a=>a.id)?{'첨부':{files:p.att.map(a=>({type:'file_upload', file_upload:{id:a.id}, name:a.name}))}}:{}),
+      ...(Array.isArray(p.refAtt) && p.refAtt.every(a=>a.id)?{'레퍼런스캡처':{files:p.refAtt.map(a=>({type:'file_upload', file_upload:{id:a.id}, name:a.name}))}}:{}),
       ...(p.date?{'발행일':{date:{start:p.date}}}:{}),
       '완료':{checkbox:!!p.done}, '로컬ID':{rich_text:[{text:{content:p.id}}]} }) },
   actions:{ db:'actions',
@@ -6680,6 +6725,7 @@ const brandByName=nm=>{
         channel:sel(P['채널']), goal:P['목표']?.number||0, actual:P['실적']?.number||0}); }
       if(kind==='plans'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:txt(P['월']),
         att:(P['첨부']?.files||[]).map(f=>({name:f.name, url:f.file?.url||f.external?.url||'', mime:(/\.(mp4|mov|webm)$/i.test(f.name||'')?'video/mp4':'image/jpeg'), id:f.path||f.file_upload?.id||(rec.att||[]).find(a=>a.name===f.name)?.id||''})),
+        refAtt:(P['레퍼런스캡처']?.files||[]).map(f=>{ const id=f.file_upload?.id||f.path||''; const prev=(rec.refAtt||[]).find(a=>a.id===id); return {name:f.name, url:f.file?.url||f.external?.url||(prev&&prev.url)||'', mime:'image/jpeg', id}; }),
         asset:sel(P['소재'])||'', assetNote:txt(P['소재 메모']),
         purpose:sel(P['목적'])||'', hook:sel(P['훅유형'])||'',
         week:sel(P['주차'])||'1주차', kind:sel(P['형식'])||'영상', date:P['발행일']?.date?.start||'', axis:txt(P['축']), title:ttl(P['주제']),
@@ -6794,6 +6840,21 @@ function bind(){
   document.querySelectorAll('[data-uptab]').forEach(el=>el.onclick=()=>{ UI.upTab=el.dataset.uptab; saveUI(); render(); });
   document.querySelectorAll('[data-plankind]').forEach(el=>el.onclick=()=>{ UI.planKind=el.dataset.plankind||''; saveUI(); render(); });
   document.querySelectorAll('[data-newupload]').forEach(el=>el.onclick=()=>contentModal(null, el.dataset.newupload, '콘텐츠'));
+  document.querySelectorAll('[data-thrref]').forEach(el=>{
+    const id=el.dataset.thrref;
+    el.addEventListener('paste',e=>{ const fs=[...(e.clipboardData?.items||[])].filter(x=>x.kind==='file').map(x=>x.getAsFile()).filter(Boolean); if(fs.length){ e.preventDefault(); addThrRefs(id,fs); } else toast('클립보드에 이미지가 없어요. 캡처한 뒤 붙여넣어 주세요',2600); });
+    el.addEventListener('dragover',e=>{ e.preventDefault(); el.classList.add('is-over'); });
+    el.addEventListener('dragleave',()=>el.classList.remove('is-over'));
+    el.addEventListener('drop',e=>{ e.preventDefault(); el.classList.remove('is-over'); addThrRefs(id,e.dataTransfer?.files||[]); });
+    el.addEventListener('click',e=>{ if(!e.target.closest('a,button,label,input')) el.focus(); });
+  });
+  document.querySelectorAll('[data-thrref-file]').forEach(el=>el.onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; addThrRefs(el.dataset.thrrefFile,fs); });
+  document.querySelectorAll('[data-thrref-del]').forEach(el=>el.onclick=e=>{
+    e.stopPropagation();
+    const [id,i]=el.dataset.thrrefDel.split(':'); const p=DB.plans.find(x=>x.id===id); if(!p) return;
+    if(!confirm('이 레퍼런스를 뺄까요?')) return;
+    p.refAtt=(p.refAtt||[]).filter((_,k)=>k!==Number(i)); p.dirty=true; save(); render();
+  });
   document.querySelectorAll('[data-newthread]').forEach(el=>el.onclick=()=>{
     planModalWith({id:uid(),brandId:UI.brand,ym:UI.ym,kind:'텍스트',date:el.dataset.newthread,week:'1주차',axis:'',title:'',refs:'',body:'',done:false}, true);
   });
