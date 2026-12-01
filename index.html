@@ -5265,6 +5265,35 @@ function fillPlanFromPaste(){
   toast(`정리했습니다 · 레퍼런스 ${r.refs? r.refs.split('\n').length:0}개`,2200);
 }
 /* 주문별 보기: 그 달 그 브랜드 주문 기록. 상태는 바로 바꾸고, 금액·완료일은 표에서 고침. 나머지는 줄의 편집 버튼 */
+/* 주문 취소 · 환불 카드: 버튼을 누르면 이 카드만 다시 그림 (화면 전체를 다시 그리면 깜빡임) */
+function refreshCR(){
+  const cur=document.querySelector('.sv-cr');
+  if(!cur || UI.tab!=='sales'){ render(); return; }
+  const tmp=document.createElement('div'); tmp.innerHTML=salesView();
+  const nxt=tmp.querySelector('.sv-cr'); if(!nxt){ render(); return; }
+  cur.replaceWith(nxt); bindCR(nxt);
+}
+function bindCR(root){
+  root.querySelectorAll('[data-crview]').forEach(el=>el.onclick=()=>{ UI.crView=el.dataset.crview; saveUI(); refreshCR(); });
+  root.querySelectorAll('[data-oadd]').forEach(el=>el.onclick=()=>orderRefundModal(null));
+  root.querySelectorAll('[data-oedit]').forEach(el=>el.onclick=()=>orderRefundModal(el.dataset.oedit));
+  root.querySelectorAll('[data-ostate]').forEach(el=>el.onclick=()=>{
+    const [id,st]=el.dataset.ostate.split('|'); const o=(DB.refunds||[]).find(x=>x.id===id); if(!o||o.state===st) return;
+    o.state=st; o.doneDate = st==='완료' ? (o.doneDate||kstToday()) : ''; o.dirty=true; save(); refreshCR(); });
+  root.querySelectorAll('[data-oamt]').forEach(el=>el.onchange=()=>{
+    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.oamt); if(!o) return;
+    const n=Number(String(el.value).replace(/[^\d.]/g,'')); if(!Number.isFinite(n)||String(el.value).trim()===''){ el.value=won(o.amount); return; }
+    o.amount=n; o.dirty=true; save(); refreshCR(); });
+  root.querySelectorAll('[data-odone]').forEach(el=>el.onchange=()=>{
+    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.odone); if(!o) return;
+    o.doneDate=el.value||kstToday(); o.dirty=true; save(); refreshCR(); });
+  root.querySelectorAll('[data-rdone]').forEach(el=>el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.rdone); if(!r) return; r.refundDone=el.checked; r.dirty=true; save(); refreshCR(); });
+  /* 취소 · 환불 사유 */
+  root.querySelectorAll('[data-why]').forEach(el=>{
+    el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.why); if(!r) return; const f=el.dataset.f==='refundWhy'?'refundWhy':'cancelWhy'; r[f]=String(el.value||'').trim(); r.dirty=true; save(); };
+    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } };
+  });
+}
 function orderRefundTable(list, sumOf, chs){
   if(REFUNDS_ERR) return `<div class="sv-onote">주문별 기록 표가 아직 준비되지 않았어요. DB 마이그레이션(order_refunds)을 적용하면 여기서 주문 한 건씩 기록할 수 있어요. 날짜별 표와 숫자는 그대로예요.</div>`;
   const md=ds=>`${Number(ds.slice(5,7))}/${Number(ds.slice(8))}`;
@@ -5636,8 +5665,9 @@ function salesView(){
   </section>
 
   <section class="card sv-cr">
-    <div class="card__hd"><h3>주문 취소 · 환불</h3><span class="eyebrow">${crView==='order'?ordM.length+'건 (주문)':crRecs.length+'건'}</span>
+    <div class="card__hd"><h3>주문 취소 · 환불</h3>
       ${canOrderRefunds()?`<div class="pv-seg sv-crseg"><button type="button" class="${crView==='day'?'is-on':''}" data-crview="day">날짜별</button><button type="button" class="${crView==='order'?'is-on':''}" data-crview="order">주문별</button></div>`:''}
+      <span class="eyebrow">${crView==='order'?ordM.length+'건 (주문)':crRecs.length+'건'}</span>
       <span class="eyebrow" style="margin-left:auto">환불 합계 = 주문취소 + 반품 + 교환 · 비율은 매출(빼기 전) 대비 · ${ords.length?'주문 기록이 있는 날은 주문별 상태로 완료·예정':'환불이 끝나면 완료에 체크'}</span>
       ${canOrderRefunds()?`<button class="btn btn--sm" data-oadd ${REFUNDS_ERR?'disabled title="주문별 기록 표가 아직 없어요"':''}>주문 추가</button>`:''}</div>
     <table class="dt sv-crrate">
@@ -7091,25 +7121,7 @@ function bind(){
   document.querySelectorAll('[data-adchseg]').forEach(el=>el.onclick=e=>{ if(e.target.closest('select')) return; UI.adCh=el.dataset.adchseg; saveUI(); render(); });
   document.querySelectorAll('[data-adch]').forEach(el=>el.onchange=()=>{ const a=DB.settings.adch=DB.settings.adch||{}; (a[UI.brand]=a[UI.brand]||{})[el.dataset.adch]=el.value; saveSnap(); render(); pushAdCh(); });
   /* 환불 완료 체크 */
-  document.querySelectorAll('[data-crview]').forEach(el=>el.onclick=()=>{ UI.crView=el.dataset.crview; saveUI(); render(); });
-  document.querySelectorAll('[data-oadd]').forEach(el=>el.onclick=()=>orderRefundModal(null));
-  document.querySelectorAll('[data-oedit]').forEach(el=>el.onclick=()=>orderRefundModal(el.dataset.oedit));
-  document.querySelectorAll('[data-ostate]').forEach(el=>el.onclick=()=>{
-    const [id,st]=el.dataset.ostate.split('|'); const o=(DB.refunds||[]).find(x=>x.id===id); if(!o||o.state===st) return;
-    o.state=st; o.doneDate = st==='완료' ? (o.doneDate||kstToday()) : ''; o.dirty=true; save(); render(); });
-  document.querySelectorAll('[data-oamt]').forEach(el=>el.onchange=()=>{
-    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.oamt); if(!o) return;
-    const n=Number(String(el.value).replace(/[^\d.]/g,'')); if(!Number.isFinite(n)||String(el.value).trim()===''){ el.value=won(o.amount); return; }
-    o.amount=n; o.dirty=true; save(); render(); });
-  document.querySelectorAll('[data-odone]').forEach(el=>el.onchange=()=>{
-    const o=(DB.refunds||[]).find(x=>x.id===el.dataset.odone); if(!o) return;
-    o.doneDate=el.value||kstToday(); o.dirty=true; save(); render(); });
-  document.querySelectorAll('[data-rdone]').forEach(el=>el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.rdone); if(!r) return; r.refundDone=el.checked; r.dirty=true; save(); render(); });
-  /* 취소 · 환불 사유 */
-  document.querySelectorAll('[data-why]').forEach(el=>{
-    el.onchange=()=>{ const r=DB.daily.find(d=>d.id===el.dataset.why); if(!r) return; const f=el.dataset.f==='refundWhy'?'refundWhy':'cancelWhy'; r[f]=String(el.value||'').trim(); r.dirty=true; save(); };
-    el.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } };
-  });
+  bindCR(document);
   document.querySelectorAll('[data-act]').forEach(el=>el.onclick=()=>act(el.dataset.act));
   document.querySelectorAll('[data-mem-del]').forEach(el=>el.onclick=()=>{ const i=Number(el.dataset.memDel); DB.settings.members=readMembers().filter((_,j)=>j!==i); render(); });
   if(UI.tab==='calendar') bindCalendar();
