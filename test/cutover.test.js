@@ -592,3 +592,16 @@ test('missing order_refunds table: bootstrap reports it, changes still succeed, 
   await handler(req({ action: 'update', page_id: id, properties: { '매출': { number: 1 } } }, TEAM), up);
   assert.equal(up.statusCode, 200);
 });
+
+test('clearing a task due date clears the stored columns', () => {
+  const spec = TABLES.tasks;
+  const prev = { properties: { 'Due': { date: { start: '2026-12-01', end: '2026-12-05' } } } };
+  const cleared = columnsFromProperties(spec, { 'Due': { date: null }, '마감없음': { checkbox: false } }, prev);
+  assert.equal(cleared.due_start, null);
+  assert.equal(cleared.due_end, null);
+  assert.equal(cleared.properties['Due'].date, null);
+  const startOnly = columnsFromProperties(spec, { 'Due': { date: { start: '2026-12-01' } }, '마감없음': { checkbox: true } }, prev);
+  assert.equal(startOnly.due_start, '2026-12-01');
+  assert.equal(startOnly.due_end, null);
+  assert.equal(startOnly.properties['마감없음'].checkbox, true);
+});
