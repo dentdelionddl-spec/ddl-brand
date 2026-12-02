@@ -6138,6 +6138,7 @@ function moveItem(payload,target,noRender){
     const t=DB.tasks.find(x=>x.id===id); if(!t) return;
     const wasAuto = !t.week || t.week===autoWeek(t.due);
     if(t.start&&t.due){ const delta=daysBetween(t.due,target); t.start=shiftDays(t.start,delta); t.due=target; }
+    else if(t.start&&!t.due) t.start=target; /* 마감 없이 시작일만 있는 업무는 시작일을 옮김 (마감일을 새로 만들면 시작일보다 앞서 거꾸로 된 기간이 돼 사라짐) */
     else t.due=target;
     if(wasAuto) t.week=autoWeek(t.due);
     t.dirty=true;
@@ -6460,7 +6461,7 @@ const KIND={
       ...(t.area?{'영역':{select:{name:t.area}}}:{}),
       '세부':t.sub?{select:{name:t.sub}}:{select:null},
       /* 마감일을 지우면 빈 값을 보내야 서버의 예전 날짜가 지워짐. 시작일만 남으면 '마감없음' 표시로 시작일이 마감일로 읽히지 않게 */
-      'Due':t.due?{date:{start:t.start||t.due, ...(t.start&&t.start!==t.due?{end:t.due}:{})}}:(t.start?{date:{start:t.start}}:{date:null}),
+      'Due':t.due?(()=>{ const a=t.start&&t.start>t.due?t.due:(t.start||t.due), z=t.start&&t.start>t.due?t.start:t.due; return {date:{start:a, ...(a!==z?{end:z}:{})}}; })():(t.start?{date:{start:t.start}}:{date:null}),
       '마감없음':{checkbox:!t.due&&!!t.start},
       'Status':{status:{name:t.done?'Done':'To do'}},
       ...(ownersOf(t).length?{'담당자':{multi_select:ownersOf(t).map(n=>({name:n}))}}:{}),
@@ -6902,6 +6903,7 @@ const brandByName=nm=>{
         Object.assign(rec,{brandId:bid, area:sel(P['영역'])||'', sub:sel(P['세부'])||'', week:sel(P['Week'])||'',
           priority:rec.priority||'보통',
           due: noDue?'':(dd?.end||dd?.start||''), start: noDue?(dd?.start||''):(dd?.end?(dd?.start||''):''),
+          ...(dd?.start&&dd?.end&&dd.start>dd.end&&!noDue?{start:dd.end, due:dd.start}:{}), /* 거꾸로 저장된 기간(시작 > 마감)도 보이게 바로잡아 읽음 */
           title:ttl(P['Task']), owners:(P['담당자']?.multi_select||[]).map(x=>x.name), owner:P['담당자']?.multi_select?.[0]?.name||'',
           memo:txt(P['상세']), rank:P['순서']?.number??null, done:(P['Status']?.status?.name||sel(P['Status']))==='Done'});
         if(!AREAS.includes(rec.area)){ rec.area=guessArea(rec); rec.dirty=true; }
