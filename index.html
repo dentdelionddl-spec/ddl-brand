@@ -2476,6 +2476,9 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pv-search svg{position:absolute;left:11px;top:50%;width:15px;height:15px;transform:translateY(-50%);stroke:var(--pv-mut);fill:none;stroke-width:1.8}
 #view .pv-search input{all:unset;box-sizing:border-box;width:100%;height:36px;padding:0 12px 0 34px;border:1px solid var(--pv-line);border-radius:10px;font-size:13px;background:#fff;color:var(--pv-ink)}
 #view .pv-search input:focus{border-color:#A8CC00;box-shadow:0 0 0 3px rgba(212,255,0,.35)}
+/* 검색칸 글자를 옆 드롭다운(소재·상태 등)과 같게: 같은 폰트·13px·높이 36, 모바일 16px 확대 규칙도 덮음 */
+html body #view .pv-search input{height:36px !important;min-height:36px !important;font-family:inherit !important;font-size:13px !important;font-weight:400 !important;letter-spacing:normal !important;line-height:normal !important}
+html body #view .pv-search input::placeholder{font:inherit;font-size:13px;font-weight:400;color:var(--pv-mut);opacity:1}
 #view .pv-kpis{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--pv-line2)}
 #view .pv-kpi{padding:14px 18px}
 #view .pv-kpi + .pv-kpi{border-left:1px solid var(--pv-line2)}
