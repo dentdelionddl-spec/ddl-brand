@@ -2746,7 +2746,7 @@ html body .calx .cell .ev.ev--mid,html body .calx .cell .ev.ev--end,html body .c
 #view .tboard.ux .mseg button i{font-weight:500;color:var(--pv-mut);margin-left:3px}
 /* '모든 브랜드'·'내 것만'도 왼쪽 상태 버튼과 같은 글자 (12.5px · 550) */
 html body .mbar--task .dd--m,html body .mbar--task .mswitch,html body .mbar--task .mswitch span{font-family:var(--sans) !important;font-size:13px !important;font-weight:600 !important;letter-spacing:normal !important}
-html body #view .tboard.ux .tboard__bar .dd--m,html body #view .tboard.ux .tboard__bar .mswitch,html body #view .tboard.ux .tboard__bar .mswitch span{font-family:var(--sans) !important;font-size:12.5px !important;font-weight:550 !important;letter-spacing:normal !important}
+html body #view .dd--m.dd--cal,html body #view .tboard.ux .tboard__bar .dd--m,html body #view .tboard.ux .tboard__bar .mswitch,html body #view .tboard.ux .tboard__bar .mswitch span{font-family:var(--sans) !important;font-size:12.5px !important;font-weight:550 !important;letter-spacing:normal !important}
 #view .tboard.ux .mseg button[aria-pressed="true"]{background:#fff;color:var(--pv-ink);box-shadow:0 1px 2px rgba(16,20,32,.08),0 0 0 1px rgba(16,20,32,.04)}
 #view .tboard.ux .mgrp{margin:10px 2px 0;font-size:12px;color:var(--pv-mut)}
 #view .tboard.ux .mgrp b{font-size:14px;font-weight:700;color:var(--pv-ink);margin-right:2px}
@@ -3897,7 +3897,7 @@ function calendarView(all){
     </div></div>
   </section>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-      ${all? dd('schedBrand',sb,[['','모든 브랜드'],...DB.brands.filter(x=>!x.hidden).map(x=>[x.id,x.name])],'dd--m') : ''}
+      ${all? dd('schedBrand',sb,[['','모든 브랜드'],...DB.brands.filter(x=>!x.hidden).map(x=>[x.id,x.name])],'dd--m dd--cal') : ''}
       <div class="spacer" style="flex:1"></div>
       ${EMBED?'':mineBtn()}
       <button class="btn btn--sm btn--primary" data-newdate="${ym}-${pad(Math.min(today.getDate(),dim))}">항목 추가</button>
@@ -4117,7 +4117,7 @@ function mCalView(forceBid){
       <div class="mt__b" ${isC?`data-content="${o.id}"`:`data-edit-task="${o.id}"`}><div class="mt__t">${esc(o.title||(isC?o.type:'(제목 없음)'))}</div>${meta?`<div class="mt__m">${meta}</div>`:''}</div>
       <span class="mc__tag">${isC?esc(o.type):esc(o.area||'업무')}</span></div>`; };
   return `<section class="mv">
-    <div class="mbar">${forceBid?'<span class="mbar__t">브랜드 캘린더</span>':mBrandSel('mCalBrand',bf)}${mMine()}</div>
+    <div class="mbar mbar--task">${forceBid?'<span class="mbar__t">브랜드 캘린더</span>':mBrandSel('mCalBrand',bf)}${mMine()}</div>
     <div class="mcard mmonth ${open?'is-open':''}" data-mswipe>
       <div class="mmonth__hd">
         <button class="mmonth__t" data-mcaltoggle aria-expanded="${open}"><b>${y}년 ${m}월</b>${MI.next}</button>
