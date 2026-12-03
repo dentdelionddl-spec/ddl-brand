@@ -3098,6 +3098,14 @@ html body #view .thrref__i img{width:100%;max-height:420px;object-fit:contain;bo
 html body #view .thrref__wait{display:block;padding:20px 0;font-size:12px;line-height:1.4;color:var(--mut);text-align:center}
 html body #view .thrref__x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,22,28,.7);color:#fff;font-size:11px;cursor:pointer;line-height:22px;padding:0}
 html body #view .thrref__drop{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.5;color:var(--mut);padding:12px}
+html body #view .thrside{display:flex;flex-direction:column;gap:8px;min-width:0}
+html body #view .thrside>.thrref{flex:1}
+html body #view .thrfb{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+html body #view .thrfb__hd{display:flex;align-items:center;gap:6px;font-size:12px}
+html body #view .thrfb__hd em{font-style:normal;color:var(--mut)}
+html body #view .thrfb__in{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;line-height:1.5;background:#FAFBFC;color:var(--ink)}
+html body #view .thrfb__in:focus{outline:none;border-color:#14161C;background:#fff}
+html body #view .thrfb__t{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
 </style>
 </head>
@@ -5204,6 +5212,14 @@ function thrRefPanel(it){
       : `<div class="thrref__drop">${ro?'레퍼런스가 없습니다':'여기를 누르고 캡처를 붙여넣기 (Ctrl/⌘+V)<br>또는 이미지를 끌어다 놓기'}</div>`}
   </div>`;
 }
+/* 레퍼런스 아래 피드백: 글을 보고 남기는 의견. 칸을 벗어나면 저장 */
+function thrFbPanel(it){
+  const ro=!!(EMBED&&EMBED.ro) || viewOnly();
+  const fb=String(it.fb||'');
+  if(ro) return fb?`<div class="thrfb"><div class="thrfb__hd"><b>피드백</b></div><div class="thrfb__t">${esc(fb)}</div></div>`:'';
+  return `<div class="thrfb"><div class="thrfb__hd"><b>피드백</b>${fb?'':'<em>없음</em>'}</div>
+    <textarea class="thrfb__in" rows="3" data-thrfb="${it.id}" placeholder="이 글에 대한 피드백을 적어 주세요">${esc(fb)}</textarea></div>`;
+}
 async function addThrRefs(planId, files){
   const p=DB.plans.find(x=>x.id===planId); if(!p) return;
   const imgs=[...files].filter(f=>/^image\//.test(f.type||''));
@@ -5247,7 +5263,7 @@ function threadsView(b,ym,all){
             <div class="thr__t">${esc((it.body||'').slice(0,300))}</div>
             ${(it.att||[]).filter(a=>a.url).length?`<div class="thrgal">${(it.att||[]).filter(a=>a.url).map(a=>/video/i.test(a.mime||'')?`<video src="${a.url}" controls preload="metadata"></video>`:`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="" /></a>`).join('')}</div>`:''}
             ${(it.asset||it.assetNote)?`<div class="assetbox"><span class="assetbox__k">소재</span><span class="assetbox__v">${esc(it.asset||'미정')}</span>${it.assetNote?`<span class="assetbox__n">${esc(it.assetNote)}</span>`:''}</div>`:''}
-          </div>${thrRefPanel(it)}</div>`).join('')
+          </div><div class="thrside">${thrRefPanel(it)}${thrFbPanel(it)}</div></div>`).join('')
         : '<div class="eyebrow">비어 있음</div>'}
       </div>
       <div class="thr__a"><button class="btn btn--sm" data-newthread="${ds}">${items.length?'+':'작성'}</button></div>
@@ -7018,6 +7034,7 @@ const KIND={
       ...(p.hook?{'훅유형':{select:{name:p.hook}}}:{}),
       ...(p.assetNote?{'소재 메모':{rich_text:[{text:{content:p.assetNote}}]}}:{}),
       ...(Array.isArray(p.att) && p.att.every(a=>a.id)?{'첨부':{files:p.att.map(a=>({type:'file_upload', file_upload:{id:a.id}, name:a.name}))}}:{}),
+      ...(p.fb!=null?{'피드백':{rich_text:p.fb?[{text:{content:String(p.fb).slice(0,2000)}}]:[]}}:{}),
       ...(Array.isArray(p.refAtt) && p.refAtt.every(a=>a.id)?{'레퍼런스캡처':{files:p.refAtt.map(a=>({type:'file_upload', file_upload:{id:a.id}, name:a.name}))}}:{}),
       ...(p.date?{'발행일':{date:{start:p.date}}}:{}),
       '완료':{checkbox:!!p.done}, '로컬ID':{rich_text:[{text:{content:p.id}}]} }) },
@@ -7429,7 +7446,7 @@ const brandByName=nm=>{
       if(kind==='plans'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:txt(P['월']),
         att:(P['첨부']?.files||[]).map(f=>({name:f.name, url:f.file?.url||f.external?.url||'', mime:(/\.(mp4|mov|webm)$/i.test(f.name||'')?'video/mp4':'image/jpeg'), id:f.path||f.file_upload?.id||(rec.att||[]).find(a=>a.name===f.name)?.id||''})),
         refAtt:(P['레퍼런스캡처']?.files||[]).map(f=>{ const id=f.file_upload?.id||f.path||''; const prev=(rec.refAtt||[]).find(a=>a.id===id); return {name:f.name, url:f.file?.url||f.external?.url||(prev&&prev.url)||'', mime:'image/jpeg', id}; }),
-        asset:sel(P['소재'])||'', assetNote:txt(P['소재 메모']),
+        asset:sel(P['소재'])||'', assetNote:txt(P['소재 메모']), fb:txt(P['피드백']),
         purpose:sel(P['목적'])||'', hook:sel(P['훅유형'])||'',
         week:sel(P['주차'])||'1주차', kind:sel(P['형식'])||'영상', date:P['발행일']?.date?.start||'', axis:txt(P['축']), title:ttl(P['주제']),
         refs:txt(P['레퍼런스']), body:txt(P['내용']), done:!!P['완료']?.checkbox}); }
@@ -7554,6 +7571,14 @@ function bind(){
     el.addEventListener('dragleave',()=>el.classList.remove('is-over'));
     el.addEventListener('drop',e=>{ e.preventDefault(); el.classList.remove('is-over'); addThrRefs(id,e.dataTransfer?.files||[]); });
     el.addEventListener('click',e=>{ if(!e.target.closest('a,button,label,input')) el.focus(); });
+  });
+  document.querySelectorAll('[data-thrfb]').forEach(el=>el.onchange=()=>{
+    const p=DB.plans.find(x=>x.id===el.dataset.thrfb); if(!p) return;
+    const v=el.value.trim(); if(v===String(p.fb||'')) return;
+    p.fb=v; p.dirty=true; save();
+    const em=el.parentElement.querySelector('.thrfb__hd em'); if(em) em.remove();
+    if(!v){ const hd=el.parentElement.querySelector('.thrfb__hd'); if(hd&&!hd.querySelector('em')) hd.insertAdjacentHTML('beforeend','<em>없음</em>'); }
+    toast('피드백 저장됨',1600);
   });
   document.querySelectorAll('[data-thrref-file]').forEach(el=>el.onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; addThrRefs(el.dataset.thrrefFile,fs); });
   document.querySelectorAll('[data-thrref-del]').forEach(el=>el.onclick=e=>{
