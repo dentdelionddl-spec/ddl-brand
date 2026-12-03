@@ -3112,6 +3112,8 @@ html body #view .thrfb__save:disabled{background:#fff;color:var(--mut);border-co
 html body #view .thrfb__in:focus{outline:none;border-color:#14161C;background:#fff}
 html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
+html body input.dd-in,html body .modal .f input.dd-in:not([type=checkbox]):not([type=file]),html body #view input.dd-in:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-right:32px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2346484f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:10px 6px !important}
+html body input.dd-in[aria-expanded="true"],html body .modal .f input.dd-in[aria-expanded="true"]:not([type=checkbox]){box-shadow:0 0 0 1px var(--accent) inset,0 0 0 3px var(--accent-bg) !important}
 
 /* 드롭다운 통일: 버튼·펼친 목록 모두 같은 글꼴·크기·굵기 (PC 13px, 모바일 14px, 보통 굵기) */
 html body .dd:not(.dd--m),html body .dd--f{font-family:var(--sans) !important;font-size:13px !important;font-weight:500 !important;letter-spacing:normal !important}
@@ -4237,7 +4239,7 @@ function dd(id,cur,opts,cls=''){
   const label=(opts.find(([v])=>v===cur)||opts[0])[1];
   return `<button class="dd ${cls}" data-dd="${id}" aria-haspopup="listbox" aria-expanded="false"><span>${esc(label)}</span>${DD_CHEV}</button>`;
 }
-function ddClose(){ document.querySelectorAll('.ddpop').forEach(p=>p.remove()); document.querySelectorAll('.dd[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false')); }
+function ddClose(){ document.querySelectorAll('.ddpop').forEach(p=>p.remove()); document.querySelectorAll('.dd[aria-expanded="true"],input.dd-in[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false')); }
 function ddOpen(btn){
   const id=btn.dataset.dd, opts=window.__ddOpts[id]||[];
   const cur=(opts.find(([,l])=>l===btn.querySelector('span').textContent)||[''])[0];
@@ -4284,6 +4286,25 @@ function enhanceSelects(root){
       const opts=[...sel.options].map(o=>[o.value,o.textContent]);
       ddMenu(btn, opts, sel.value, v=>{ sel.value=v; sel.dispatchEvent(new Event('change',{bubbles:true})); sel.dispatchEvent(new Event('input',{bubbles:true})); paint(); });
     };
+  });
+}
+/* 추천 목록이 있는 입력칸(datalist)도 같은 드롭다운으로: 직접 입력은 그대로, 누르면 아래로 목록이 펼쳐지고 입력하면 맞는 것만 */
+function enhanceSuggest(root){
+  (root||document).querySelectorAll('input[list]').forEach(inp=>{
+    const dl=document.getElementById(inp.getAttribute('list')); if(!dl) return;
+    const all=[...dl.options].map(o=>o.value).filter(Boolean);
+    inp.removeAttribute('list'); inp.dataset.suggest='1'; inp.setAttribute('autocomplete','off');
+    inp.classList.add('dd-in');
+    const open=filter=>{
+      const q=filter?inp.value.trim().toLowerCase():'';
+      const list=q?all.filter(v=>v.toLowerCase().includes(q)):all;
+      if(!list.length) return ddClose();
+      ddMenu(inp, list.map(v=>[v,v]), inp.value.trim(), v=>{ inp.value=v; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); inp.setAttribute('aria-expanded','false'); });
+    };
+    inp.addEventListener('click',()=>{ if(inp.getAttribute('aria-expanded')!=='true') open(false); });
+    inp.addEventListener('focus',()=>open(false));
+    inp.addEventListener('input',e=>{ if(e.isTrusted) open(true); });
+    inp.addEventListener('keydown',e=>{ if(e.key==='Tab'||e.key==='Enter') ddClose(); });
   });
 }
 ['wheel','touchmove'].forEach(t=>window.addEventListener(t,e=>{ const p=document.querySelector('.ddpop'); if(p&&!p.contains(e.target)) ddClose(); },{passive:true,capture:true}));
@@ -6643,7 +6664,7 @@ function modal({title, body, onSave, onDelete, saveLabel='저장', footer=true})
   /* PC만 첫 칸에 바로 커서 — 폰은 칸을 눌렀을 때만 키보드 */
   const first=$('#layer').querySelector('input,select,textarea'); if(first && !isMobile()) first.focus();
   fitSheet();
-  enhanceSelects($('#layer'));
+  enhanceSelects($('#layer')); enhanceSuggest($('#layer'));
   $('#layer').querySelectorAll('.modal__bd input,.modal__bd textarea,.modal__bd select').forEach(el=>el.addEventListener('focus',()=>{ if(isMobile()) setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),280); }));
   document.onkeydown=e=>{ if(e.key==='Escape') close(); };
 }
@@ -7560,7 +7581,7 @@ function bind(){
     saveUI(); render();
   });
   document.querySelectorAll('[data-tab]').forEach(el=>el.onclick=()=>{ UI.tab=el.dataset.tab; saveUI(); render(); });
-  enhanceSelects(document.getElementById('app'));
+  enhanceSelects(document.getElementById('app')); enhanceSuggest(document.getElementById('app'));
   document.querySelectorAll('[data-mfilter]').forEach(el=>el.onclick=()=>{ UI.mFilter=el.dataset.mfilter; saveUI(); render(); });
   document.querySelectorAll('[data-dd]').forEach(el=>el.onclick=e=>{ e.stopPropagation(); el.getAttribute('aria-expanded')==='true'? ddClose() : ddOpen(el); });
   document.querySelectorAll('[data-taskview]').forEach(el=>el.onclick=()=>{ UI.taskDone=(el.dataset.taskview==='done'); saveUI(); render(); });
