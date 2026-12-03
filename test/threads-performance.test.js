@@ -252,7 +252,7 @@ test('read endpoint uses the team Google login, filters a brand, and falls back 
   assert.equal(JSON.stringify(res.body).includes('notion'), false);
 });
 
-test('embedded brand only receives that brand, and a collector log wins the stamp', async () => {
+test('a brand request only receives that brand, a collector log wins the stamp, and share/embed keys are refused', async () => {
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
     resetAuthCache();
@@ -285,8 +285,8 @@ test('embedded brand only receives that brand, and a collector log wins the stam
   res.end = (buf) => { sent = buf; return res; };
   await handler({
     method: 'POST',
-    headers: { 'x-embed-brand': 'factory', 'accept-encoding': 'gzip' },
-    body: { brandId: 'aube' },
+    headers: { ...TEAM, 'accept-encoding': 'gzip' },
+    body: { brandId: 'factory', brandName: '공장', brandKo: '용저우 공장' },
   }, res);
   assert.equal(res.headers['Content-Encoding'], 'gzip');
   const body = JSON.parse(gunzipSync(sent).toString('utf8'));
@@ -297,6 +297,9 @@ test('embedded brand only receives that brand, and a collector log wins the stam
   const denied = resMock();
   await handler({ method: 'POST', headers: { 'x-share-key': 'share-secret' }, body: {} }, denied);
   assert.equal(denied.statusCode, 401);
+  const deniedEmbed = resMock();
+  await handler({ method: 'POST', headers: { 'x-embed-brand': 'factory' }, body: {} }, deniedEmbed);
+  assert.equal(deniedEmbed.statusCode, 401);
 });
 
 test('collector keeps arikiv off, refreshes tokens before 14 days, and writes posts without publishing', async () => {

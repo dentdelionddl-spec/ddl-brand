@@ -3486,8 +3486,8 @@ function ymLabelShort(ym){ const [y,m]=ym.split('-'); return `${String(y).slice(
 /* 공유 링크 기능은 없앰(2026-12-04). ?s= 주소로 열어도 일반 화면(로그인)으로 열림 */
 const SHARE_KEY='';
 const shareBrand=()=> SHARE_KEY ? (DB.brands.find(b=>b.shareKey===SHARE_KEY)||null) : null;
-const EMBED=(()=>{ const q=new URLSearchParams(location.search); if(!q.get('embed')) return null;
-  return { brand:(q.get('brand')||'').toLowerCase(), view:(q.get('view')||'calendar'), only:(q.get('only')||''), ro:!!q.get('readonly') }; })();
+/* 임베드 기능도 없앰(2026-12-04). ?embed= 주소로 열어도 일반 화면(로그인)으로 열림 */
+const EMBED=null;
 function applyEmbed(){
   if(!EMBED) return;
   const b=DB.brands.find(x=>x.id.toLowerCase()===EMBED.brand || (x.name||'').toLowerCase()===EMBED.brand);

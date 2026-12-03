@@ -409,8 +409,8 @@ test('bootstrap: one failing table is reported, not hidden, and scoped links can
   };
   const embed = resMock();
   await handler(req({ action: 'bootstrap', database_ids: [TABLES.tasks.id, TABLES.products.id, TABLES.costs.id] }, { 'x-embed-brand': 'vivicate' }), embed);
-  assert.equal(embed.statusCode, 200);
-  assert.deepEqual(Object.keys(embed.body.results), ['tasks']); /* embed may read tasks only of these */
+  assert.equal(embed.statusCode, 401); /* 임베드 기능 없앰: 아무것도 못 읽음 */
+  assert.equal(embed.body.results, undefined);
 });
 
 test('large responses are gzipped when the browser accepts it', async () => {

@@ -249,7 +249,7 @@ async function googleUser(token) {
 
 export async function authorize(req) {
   const bearer = String(req.headers?.authorization || '').replace(/^Bearer\s+/i, '').trim();
-  /* 관리자 비밀번호 접속은 없앰. 팀원 구글 계정(Bearer) · 공유 링크 · 임베드만 */
+  /* 관리자 비밀번호 접속은 없앰. 팀원 구글 계정(Bearer)만 */
   if (header(req, 'x-admin-key')) return { status: 401, error: '관리자 비밀번호 접속은 종료됐습니다. 팀원 구글 계정으로 로그인해 주세요' };
   if (bearer) {
     const user = await googleUser(bearer);
@@ -259,15 +259,10 @@ export async function authorize(req) {
     if (!m) return { status: 403, error: `등록되지 않은 구글 계정입니다 (${email}). 설정에서 계정을 추가해 달라고 요청하세요` };
     return { admin: true, via: 'google', email, member: m.name || '' };
   }
-  /* 공유 링크 기능은 없앰: X-Share-Key 로는 아무것도 읽을 수 없음 */
+  /* 공유 링크·임베드 기능은 없앰(2026-12-04): 팀원 구글 계정만 읽고 씀 */
   if (header(req, 'x-share-key')) return { status: 401, error: '공유 링크 기능이 종료됐습니다. 팀원 구글 계정으로 로그인해 주세요' };
-  const embed = header(req, 'x-embed-brand').toLowerCase();
-  if (!embed) return { status: 401, error: '팀원 구글 계정으로 로그인해 주세요' };
-
-  const brands = await loadBrands();
-  const n = normName(embed);
-  const b = brands.find((x) => String(x.id).toLowerCase() === embed || normName(x.name) === n);
-  return b ? { scope: 'embed', brand: b } : { status: 403, error: '없는 브랜드입니다' };
+  if (header(req, 'x-embed-brand')) return { status: 401, error: '임베드 기능이 종료됐습니다. 팀원 구글 계정으로 로그인해 주세요' };
+  return { status: 401, error: '팀원 구글 계정으로 로그인해 주세요' };
 }
 
 async function loadBrands() {
