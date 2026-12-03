@@ -2745,6 +2745,7 @@ html body .calx .cell .ev.ev--mid,html body .calx .cell .ev.ev--end,html body .c
 #view .tboard.ux .mseg button{flex:0 0 auto;height:30px;padding:0 12px;border-radius:8px;font:550 12.5px var(--sans);color:var(--pv-ink2)}
 #view .tboard.ux .mseg button i{font-weight:500;color:var(--pv-mut);margin-left:3px}
 /* '모든 브랜드'·'내 것만'도 왼쪽 상태 버튼과 같은 글자 (12.5px · 550) */
+html body .mbar--task .dd--m,html body .mbar--task .mswitch,html body .mbar--task .mswitch span{font-family:var(--sans) !important;font-size:13px !important;font-weight:600 !important;letter-spacing:normal !important}
 html body #view .tboard.ux .tboard__bar .dd--m,html body #view .tboard.ux .tboard__bar .mswitch,html body #view .tboard.ux .tboard__bar .mswitch span{font-family:var(--sans) !important;font-size:12.5px !important;font-weight:550 !important;letter-spacing:normal !important}
 #view .tboard.ux .mseg button[aria-pressed="true"]{background:#fff;color:var(--pv-ink);box-shadow:0 1px 2px rgba(16,20,32,.08),0 0 0 1px rgba(16,20,32,.04)}
 #view .tboard.ux .mgrp{margin:10px 2px 0;font-size:12px;color:var(--pv-mut)}
@@ -4073,7 +4074,7 @@ function mTasksView(){
   const me=DB.settings.me||'';
   return `<section class="mv">
     ${mSeg([['all','전체',G.all.length],['late','지연',G.late.length],['week','이번 주',G.week.length],['done',Number(ym.slice(5))+'월 완료',G.done.length]],f,'data-mfilter')}
-    <div class="mbar">${mBrandSel('mBrand',bf,new Set(live.map(t=>t.brandId)))}${mMine()}</div>
+    <div class="mbar mbar--task">${mBrandSel('mBrand',bf,new Set(live.map(t=>t.brandId)))}${mMine()}</div>
     <div class="mlist">${body || `<div class="mempty"><b>${f==='done'?'이번 달 완료한 업무가 없어요':'할 일이 없어요'}</b><span>오른쪽 아래 + 로 업무를 추가하세요</span></div>`}</div>
   </section>`;
 }
