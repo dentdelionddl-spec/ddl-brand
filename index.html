@@ -2434,6 +2434,18 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .sku-m__ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px;color:var(--pv-mut);font-variant-numeric:tabular-nums}
 #view .sku-m__set{all:unset;cursor:pointer;font-size:11.5px;font-weight:650;color:var(--pv-ink);white-space:nowrap}
 #view .sku-m__set:hover{text-decoration:underline;text-underline-offset:2px}
+#view .sku-grid{align-items:start}
+#view .sku-m__list{display:grid;gap:2px;margin-top:12px;padding-top:10px;border-top:1px solid var(--pv-line2)}
+#view .sku-it{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:8px;cursor:pointer;min-width:0}
+#view .sku-it:hover{background:#F6F7FA}
+#view .sku-it__img{flex:0 0 32px;width:32px;height:32px;border-radius:7px;overflow:hidden;background:#F1F2F6}
+#view .sku-it__img img{display:block;width:100%;height:100%;object-fit:cover}
+#view .sku-it__t{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto}
+#view .sku-it__t b{font-size:12.5px;font-weight:600;color:var(--pv-ink);line-height:1.35;overflow-wrap:anywhere}
+#view .sku-it__t span{font-size:11px;color:var(--pv-mut);line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#view .sku-it__st{flex:none;font-style:normal;font-size:10.5px;font-weight:600;padding:2px 7px;border-radius:999px;background:#FFF4DB;color:#8A5A00;white-space:nowrap}
+#view .sku-it__st.is-done{background:#E7F6EC;color:#1E7B3C}
+#view .sku-it__st.is-doing{background:#EEF1FF;color:#3846A8}
 #view .pd-flow{align-items:center}
 #view .pd-flow .pd-arrow{padding:0 4px;font-size:13px;color:var(--pv-mut);line-height:1;user-select:none}
 #view .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px 18px 20px}
@@ -6113,7 +6125,7 @@ async function inboundLoad(name, force){
   try{ const j=await api({action:'inbound',brand:name}); c.rows=j.results||[]; c.err=j.error||''; c.brandKey=j.brand; }
   catch(e){ c.err=e.message||String(e); }
   c.loading=false; c.at=Date.now();
-  if(UI.tab==='products'&&pvSub()==='inbound'&&brandOf(UI.brand).name===name) render();
+  if(UI.tab==='products'&&['inbound','dev'].includes(pvSub())&&brandOf(UI.brand).name===name) render();
 }
 function inboundView(){
   const b=brandOf(UI.brand); const s=lsState(); const f=s.inbF||'open';
@@ -6235,25 +6247,47 @@ function pxtDevData(){
 /* 월별 출시 SKU: 고른 달부터 3달. 완료 = 그 달 업로드 완료, 예정 = 그 달 업로드일이 잡힌 미완료. 목표는 브랜드 설정(skuGoals)에 저장 */
 const skuYm=(ym,n)=>{ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
 const skuGoal=(b,ym)=>Number(((b&&b.skuGoals)||{})[ym]||0);
+/* 출시 달: 업로드일 → 라인시트 출시일 → 발주·입고 입고 예정일(미완료) 순. 셋 다 없는 업로드 대기는 이번 칸에 '예정일 미정' */
+function skuMonthOf(b,r,inb){
+  if(r.upload_date) return {ym:String(r.upload_date).slice(0,7), date:String(r.upload_date).slice(0,10), src:'업로드일'};
+  const p=pxtProd(b.id,r.product_id,r.sku);
+  if(p&&p.launch) return {ym:String(p.launch).slice(0,7), date:String(p.launch).slice(0,10), src:'출시일'};
+  const sku=String(r.sku||'').toUpperCase();
+  const x=sku&&inb.filter(i=>String(i.item_code||'').toUpperCase()===sku&&!inbDone(i)&&i.expected_date).sort((a,c)=>String(a.expected_date).localeCompare(String(c.expected_date)))[0];
+  if(x) return {ym:String(x.expected_date).slice(0,7), date:String(x.expected_date).slice(0,10), src:'입고 예정'};
+  return null;
+}
 function skuPanel(b,cards){
   const base=(UI.ym||kstToday().slice(0,7));
-  const ymOf=r=>String(r.upload_date||'').slice(0,7);
-  const noDate=cards.filter(r=>devCat(r)==='ready'&&!r.upload_date).length;
+  const ic=INB[b.name]; if(!ic||(!ic.loading&&Date.now()-ic.at>60_000)) setTimeout(()=>inboundLoad(b.name),0);
+  const inb=(ic&&ic.rows)||[];
+  const items=cards.filter(r=>['done','ready','doing'].includes(devCat(r))).map(r=>({r,cat:devCat(r),m:skuMonthOf(b,r,inb)}));
+  const noDate=items.filter(x=>x.cat==='ready'&&!x.m);
   const doing=cards.filter(r=>devCat(r)==='doing').length;
   const can=!SHARE_KEY&&!EMBED;
+  const md2=d=>d?`${Number(d.slice(5,7))}.${Number(d.slice(8,10))}`:'';
+  const row=x=>{ const p=pxtProd(b.id,x.r.product_id,x.r.sku); const im=pxtImgs(x.r.images)[0]||(p&&p.img); const done=x.cat==='done';
+    return `<button type="button" class="sku-it" data-devopen="${esc(x.r.id)}">
+      <span class="sku-it__img">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}</span>
+      <span class="sku-it__t"><b>${esc(x.r.title||'제목 없음')}</b><span>${esc([x.r.sku, x.m?`${x.m.src} ${md2(x.m.date)}`:'예정일 미정'].filter(Boolean).join(' · '))}</span></span>
+      <em class="sku-it__st ${done?'is-done':x.cat==='doing'?'is-doing':''}">${done?'완료':x.cat==='doing'?'개발 중':'업로드 대기'}</em>
+    </button>`; };
   const box=[0,1,2].map(i=>{ const ym=skuYm(base,i);
-    const done=cards.filter(r=>devCat(r)==='done'&&ymOf(r)===ym).length;
-    const plan=cards.filter(r=>devCat(r)!=='done'&&ymOf(r)===ym).length;
-    const total=done+plan, goal=skuGoal(b,ym);
+    const inM=items.filter(x=>x.m&&x.m.ym===ym).concat(i===0?noDate:[]);
+    const done=inM.filter(x=>x.cat==='done').length, plan=inM.length-done;
+    const total=inM.length, goal=skuGoal(b,ym);
     const pct=goal?Math.min(100,Math.round(done/goal*100)):total?Math.round(done/total*100):0;
+    const ord={ready:0,doing:1,done:2};
+    const list=[...inM].sort((a,c)=>ord[a.cat]-ord[c.cat]||String((a.m&&a.m.date)||'').localeCompare(String((c.m&&c.m.date)||'')));
     return `<div class="sku-m">
       <div class="sku-m__hd"><b>${Number(ym.slice(5))}월</b><span class="sku-m__goal ${goal?'is-set':''}">${goal?`목표 ${goal}`:'목표 없음'}</span></div>
       <div class="sku-m__n"><b>${total}</b><span>SKU</span>${goal?`<em>${pct}%</em>`:''}</div>
       <div class="sku-m__bar"><i style="width:${pct}%"></i></div>
       <div class="sku-m__ft"><span>완료 ${done} · 예정 ${plan}</span>${can?`<button type="button" class="sku-m__set" data-skugoal="${ym}">목표 설정</button>`:''}</div>
+      ${list.length?`<div class="sku-m__list">${list.map(row).join('')}</div>`:''}
     </div>`; }).join('');
   return `<div class="pv-card sku-card">
-    <div class="sku-card__hd"><b>월별 출시 SKU</b><span>예정일 미정 <button type="button" class="sku-link" data-devseg="ready">${noDate}개</button> · 개발 중 ${doing}개</span></div>
+    <div class="sku-card__hd"><b>월별 출시 SKU</b><span>예정일 미정 <button type="button" class="sku-link" data-devseg="ready">${noDate.length}개</button> · 개발 중 ${doing}개</span></div>
     <div class="sku-grid">${box}</div>
   </div>`;
 }
