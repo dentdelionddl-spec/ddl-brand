@@ -3188,6 +3188,13 @@ html:root body .dnd-slot > *{visibility:hidden !important}
 html:root body .calx .cell .ev.dnd-slot{opacity:.55 !important;outline:1.5px dashed #9EA3AC;outline-offset:-1.5px;box-shadow:none !important;background:transparent !important}
 html:root body .calx .cell .ev.dnd-slot > *{visibility:hidden}
 .dnd-layer,.dnd-layer *{pointer-events:none !important}
+.dzw{border-radius:16px;transition:background .12s,box-shadow .12s}
+.dzw--empty{display:none}
+body.is-dnd .dzw--empty{display:block}
+.dzw__hint{margin:4px 0 12px;padding:22px 12px;border:1.5px dashed #C9CDD4;border-radius:14px;text-align:center;font-size:12.5px;color:var(--mut);word-break:keep-all}
+html:root body .dzw.dnd-over,html:root body .thr.dnd-over{background:#EEF2FD !important;box-shadow:0 0 0 2px #A9BCEE !important}
+html:root body #app [data-refcat].dnd-over,html:root body #app #view [data-refcat].dnd-over{background:#14161C !important;color:#fff !important;border-color:#14161C !important;box-shadow:none !important}
+section[data-plan],section[data-cid],.post[data-edit-plan],#refgrid > .card[data-ref]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html:root body .cell.dnd-over{background:#EEF2FD !important;box-shadow:inset 0 0 0 1.5px #A9BCEE}
 html:root body .mday.dnd-over{background:var(--ink) !important;color:#fff !important;border-radius:12px}
 html:root body .mday.dnd-over .n,html:root body .mday.dnd-over .w{color:#fff !important}
@@ -4688,12 +4695,12 @@ function uploadPlanView(){
       ${EMBED?'':`<button class="btn btn--primary btn--sm" data-newupload="${ym}-${pad(Math.min(today.getDate(), new Date(Number(ym.slice(0,4)), Number(ym.slice(5,7)), 0).getDate()))}">콘텐츠 추가</button>`}
     </div>
     ${!cs.length? `<div class="card"><div class="empty"><b>이 달 등록된 콘텐츠가 없습니다</b>캘린더에서 콘텐츠·운영 항목을 등록하면 여기에 날짜순으로 모입니다.</div></div>`
-    : dates.map(ds=>`
+    : dates.map(ds=>`<div class="dzw" data-update="${ds}">
       <div class="areahd"><h3>${ds.slice(5).replace('-','/')} (${dow(ds)})</h3><span class="line"></span><span class="eyebrow">${byDate[ds].length}건</span></div>
       ${byDate[ds].map(c=>{
         const imgs=(c.att||[]).filter(a=>a.url&&!/video/i.test(a.mime||''));
         const vids=(c.att||[]).filter(a=>a.url&&/video/i.test(a.mime||''));
-        return `<section class="card ucard ${c.done?'ucard--done':''}" style="margin-bottom:12px">
+        return `<section class="card ucard ${c.done?'ucard--done':''}" data-cid="${c.id}" style="margin-bottom:12px">
           <div class="card__hd" data-content="${c.id}" style="cursor:pointer">
             <span class="tag">${esc(c.type)}</span>
             <h3>${esc(c.title||'(제목 없음)')}</h3>
@@ -4707,7 +4714,7 @@ function uploadPlanView(){
             
           </div>`:''}
         </section>`;
-      }).join('')}`).join('')}`;
+      }).join('')}</div>`).join('')}`;
 }
 function plansView(){ return `<section class="ux">${EMBED?'':uxHd('콘텐츠',`${esc(brandOf(UI.brand)?.name||'')} · 레퍼런스부터 기획·업로드·분석까지`)}${plansInner()}</section>`; }
 function plansInner(){
@@ -5322,10 +5329,10 @@ function plansPlanView(){
       <button class="btn btn--primary btn--sm" data-act="plan-new">기획안 추가</button>
     </div>
     ${!has? `<div class="card"><div class="empty"><b>이 달 기획안이 없습니다</b>주차별로 주제·레퍼런스·상세 내용을 적어두면 팀원이 같은 화면에서 봅니다.</div></div>`
-    : byWeek.filter(([,ps])=>ps.length).map(([w,ps])=>`
+    : byWeek.map(([w,ps])=>`<div class="dzw ${ps.length?'':'dzw--empty'}" data-plweek="${w}">
       <div class="areahd"><h3>${w}</h3><span class="line"></span><span class="eyebrow">${ps.length}건</span></div>
-      ${ps.map(p=>planCard(p,b)).join('')}
-    `).join('')}`;
+      ${ps.length? ps.map(p=>planCard(p,b)).join('') : '<div class="dzw__hint">여기에 놓으면 이 주차로 옮겨져요</div>'}
+    </div>`).join('')}`;
 }
 function embedOf(url){
   const u=String(url||'').trim();
@@ -5401,7 +5408,7 @@ function threadsView(b,ym,all){
     if(!showPast && `${ym}-${pad(d)}` < TODAY) continue;
     const dow=['일','월','화','수','목','금','토'][new Date(y,m-1,d).getDay()];
     const items=(byDate[ds]||[]).sort((a,c)=>(a.axis||'').localeCompare(c.axis||''));
-    days.push(`<div class="thr ${items.length?'':'thr--empty'} ${ds===TODAY?'thr--today':''}">
+    days.push(`<div class="thr ${items.length?'':'thr--empty'} ${ds===TODAY?'thr--today':''}" data-thrdate="${ds}">
       <div class="thr__d"><b>${d}</b><span>${dow}</span>${items.length>1?`<em class="thr__c">${items.length}</em>`:''}</div>
       <div class="thr__b">
         ${items.length? items.map(it=>`<div class="thrpair"><div class="post" data-edit-plan="${it.id}">
@@ -5437,7 +5444,7 @@ function threadsView(b,ym,all){
 }
 function planCard(p,b){
   const refs=(p.refs||'').split('\n').map(r=>r.trim()).filter(Boolean);
-  return `<section class="card" style="margin-bottom:12px">
+  return `<section class="card" data-plan="${p.id}" style="margin-bottom:12px">
     <div class="card__hd">
       <span class="tag">${esc(p.kind||'영상')}</span>
       ${p.axis?`<span class="tag" style="border-color:${hueBg(b.hue,75)};color:${hueBg(b.hue,42)}">${esc(p.axis)}</span>`:''}
@@ -6815,6 +6822,9 @@ function dndGhost(item){
   }
   const g=item.cloneNode(true);
   g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+  /* 임베드·영상은 그림자에서 다시 불러오지 않게 같은 크기의 빈 판으로 */
+  const srcMedia=[...item.querySelectorAll('iframe,video')];
+  [...g.querySelectorAll('iframe,video')].forEach((f,i)=>{ const o=srcMedia[i], rr=o?o.getBoundingClientRect():{width:0,height:0}; const ph=document.createElement('div'); ph.style.cssText=`width:${rr.width}px;height:${rr.height}px;background:#EEF0F3;border-radius:8px`; f.replaceWith(ph); });
   g.classList.remove('dnd-slot','ev--start','ev--mid','ev--end'); g.classList.add('dnd-ghost');
   /* 캘린더 기간 일정은 옆 칸까지 이어 그린 막대라, 들 때는 한 칸 크기의 알약으로 */
   const cell=item.closest('.cell'); const w=cell? Math.min(r.width, cell.getBoundingClientRect().width-10) : r.width;
@@ -6828,7 +6838,9 @@ function dndGhost(item){
   g.style.setProperty('backdrop-filter','none','important');
   (leaf||document.body).appendChild(g);
   const box=root||g; box.classList.add('dnd-layer'); document.body.appendChild(box);
-  return {g, box, r:{left,top:r.top}};
+  /* 큰 카드(기획안·레퍼런스)는 잡은 자리를 기준으로 작게 줄여 들기 */
+  const k=Math.min(1.03, 240/Math.max(r.height,1), 440/Math.max(w,1));
+  return {g, box, r:{left,top:r.top}, k};
 }
 function dndScroller(el,axis){
   for(let a=el; a && a!==document.body; a=a.parentElement){
@@ -6891,6 +6903,8 @@ function dndStart(){
   if(d.touch && navigator.vibrate) try{ navigator.vibrate(10); }catch(e){}
   try{ window.getSelection().removeAllRanges(); }catch(e){}
   d.ghost=dndGhost(d.item);
+  d.ghost.g.style.setProperty('transform-origin',`${d.sx-d.ghost.r.left}px ${d.sy-d.ghost.r.top}px`,'important');
+  if(d.ghost.k<1){ d.ghost.g.style.setProperty('transition','transform .14s cubic-bezier(.2,.8,.2,1)','important'); setTimeout(()=>{ if(__dnd===d) d.ghost.g.style.setProperty('transition','none','important'); },150); }
   d.item.classList.add('dnd-slot'); document.body.classList.add('is-dnd');
   dndPlace(); dndLoop();
 }
@@ -6929,8 +6943,9 @@ function dndPlace(){
   /* 날짜 칸 위에서는 카드를 작게 줄여 손가락 위로 띄워, 놓을 날짜가 가려지지 않게 */
   const g=d.ghost.g, small=!!(d.target && cfg.shrink && d.target.matches(cfg.shrink));
   if(small!==!!d.small){ d.small=small; g.style.setProperty('transition','transform .14s cubic-bezier(.2,.8,.2,1)','important'); clearTimeout(d.tt); d.tt=setTimeout(()=>{ if(__dnd===d) g.style.setProperty('transition','none','important'); },150); }
-  if(small){ const w=g.offsetWidth, h=g.offsetHeight; g.style.transform=`translate3d(${d.x-(d.ghost.r.left+w/2)}px,${d.y-58-(d.ghost.r.top+h/2)}px,0) scale(.5)`; }
-  else g.style.transform=`translate3d(${d.x-d.sx}px,${d.y-d.sy}px,0) scale(1.03)`;
+  g.style.setProperty('transform-origin', small? '50% 50%' : `${d.sx-d.ghost.r.left}px ${d.sy-d.ghost.r.top}px`,'important');
+  if(small){ const w=g.offsetWidth, h=g.offsetHeight; g.style.transform=`translate3d(${d.x-(d.ghost.r.left+w/2)}px,${d.y-58-(d.ghost.r.top+h/2)}px,0) scale(${Math.min(.5, 70/Math.max(h,1))})`; }
+  else g.style.transform=`translate3d(${d.x-d.sx}px,${d.y-d.sy}px,0) scale(${d.ghost.k})`;
 }
 /* 가장자리에 가면 저절로 스크롤 (세로: 화면·목록 / 가로: 날짜 줄 같은 가로 목록) */
 function dndLoop(){
@@ -7033,6 +7048,26 @@ dndUse('mcal',{ item:'.mv .mlist > .mc[data-drag]', list:'.mv .mlist', target:'.
     if(target){ const ds=target.dataset.msel; moveFrom(item.dataset.drag, (document.getElementById('mCalSelDate')||{}).value, ds); toast(`${mdKo(ds)}로 옮겼어요`); return; }
     setTaskOrder(ids); quietSave();
   } });
+
+/* 콘텐츠 > 기획: 다른 주차에 놓으면 그 주차로 */
+dndUse('plan',{ item:'[data-plweek] > section[data-plan]', list:'[data-plweek]', listTarget:true, sortable:()=>false,
+  skip:'button,video,iframe,.refcell__u', targetOk:(z,item)=>z!==item.closest('[data-plweek]'),
+  drop:({item,target})=>{ const p=(DB.plans||[]).find(x=>x.id===item.dataset.plan); if(!p) return;
+    p.week=target.dataset.plweek; p.dirty=true; save(); render(); toast(`${p.week}로 옮겼어요`); } });
+/* 콘텐츠 > 업로드 계획: 다른 날짜 묶음에 놓으면 그 날로 */
+dndUse('upload',{ item:'[data-update] > section[data-cid]', list:'[data-update]', listTarget:true, sortable:()=>false,
+  skip:'video,iframe', targetOk:(z,item)=>z!==item.closest('[data-update]'),
+  drop:({item,target})=>{ const z=item.closest('[data-update]'); moveFrom('c:'+item.dataset.cid, z&&z.dataset.update, target.dataset.update); toast(`${mdKo(target.dataset.update)}로 옮겼어요`); } });
+/* 콘텐츠 > 업로드 계획 > 스레드: 다른 날짜 줄에 놓으면 발행일이 그 날로 (비어 있는 날도 됨) */
+dndUse('thread',{ item:'.post[data-edit-plan]', list:'.thr[data-thrdate]', listTarget:true, sortable:()=>false,
+  skip:'video,iframe', targetOk:(z,item)=>z!==item.closest('.thr[data-thrdate]'),
+  drop:({item,target})=>{ const p=(DB.plans||[]).find(x=>x.id===item.dataset.editPlan); if(!p) return;
+    p.date=target.dataset.thrdate; p.dirty=true; save(); render(); toast(`${mdKo(p.date)}로 옮겼어요`); } });
+/* 콘텐츠 > 레퍼런스: 위 분류 버튼(릴스·피드…)에 놓으면 그 분류로 */
+dndUse('ref',{ item:'#refgrid > .card[data-ref]', target:'[data-refcat]', shrink:'[data-refcat]',
+  skip:'button,iframe', enabled:()=>!refMode, targetOk:t=>t.dataset.refcat!==(UI.refCat||'릴스'),
+  drop:({item,target})=>{ const r=(DB.refs||[]).find(x=>x.id===item.dataset.ref); if(!r) return;
+    r.cat=target.dataset.refcat; r.dirty=true; save(); render(); toast(`${r.cat}(으)로 옮겼어요`); } });
 
 /* 화면은 이미 바뀐 상태 — 다시 그리지 않고 저장·노션 반영만 (헤더 깜빡임 방지) */
 function quietSave(){ window.__quietPush=true; save(); }
