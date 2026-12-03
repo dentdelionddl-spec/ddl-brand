@@ -136,7 +136,7 @@ tr:last-child td{border-bottom:0}
 .cell--today{background:#F4F6FF}
 .cell--sel{background:#E8EDFC!important;box-shadow:inset 0 0 0 1px #A9BCEE}
 .cal{user-select:none;-webkit-user-select:none}
-.ev[draggable]{user-select:none}
+.ev[data-drag]{user-select:none}
 .cell__d{font-family:var(--mono);font-size:11px;color:var(--mut)}
 .cell--today .cell__d{color:var(--accent);font-weight:600}
 .cell__sun{color:var(--alert)}
@@ -2870,7 +2870,7 @@ html:root body .calx .cell .ev.ev--mid{margin-left:-6px !important;margin-right:
 html:root body .calx .cell .ev.ev--end{margin-left:-6px !important;width:calc(100% + 6px) !important;max-width:none !important}
 html:root body .calx .cell .ev.ev--mid::before{left:-6px !important;right:0 !important;border-radius:0 !important}
 html:root body .calx .cell .ev.ev--end::before{left:-6px !important;right:6px !important;border-radius:0 2px 2px 0 !important}
-html:root body .calx .cell .ev.ev--task[draggable="true"]{cursor:grab}
+html:root body .calx .cell .ev[data-drag]{cursor:grab}
 /* 이벤트 일정만: 글씨 검정 + 얇은 검정 테두리 (왼쪽 형광 선 유지) */
 html:root body .calx .cell .ev.ev--evt:not(.ev--mid):not(.ev--end){color:#14161C !important;box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px #14161C !important}
 html:root body .calx .cell .ev.ev--evt:not(.ev--mid):not(.ev--end):hover{box-shadow:inset 3px 0 0 var(--c),inset 0 0 0 1px #14161C,0 6px 14px -10px rgba(20,24,34,.3) !important}
@@ -2881,11 +2881,6 @@ html:root body .mc.mc--evt .mt__t{color:#14161C !important}
 html:root body .mc.mc--evt .mt__m{color:#4A4F5C !important}
 html:root body .mc.mc--evt .mc__tag{color:#14161C !important}
 /* 업무 순서 바꾸기 (아이폰 앱 옮기듯) */
-html:root body .calx .cell .ev.is-slot{opacity:.35 !important;outline:1.5px dashed #9EA3AC;outline-offset:-1.5px;box-shadow:none !important;background:transparent !important}
-html:root body .calx .cell .ev.is-slot > *{visibility:hidden}
-html:root body .mc--task{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html:root body .mc.is-lift{position:relative;z-index:30;box-shadow:inset 3px 0 0 var(--c,#B9BDC4),0 18px 34px -14px rgba(20,22,28,.38),0 0 0 1px rgba(20,22,28,.08) !important;background:#fff !important;transition:box-shadow .15s}
-html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 /* ================= 모바일 마감: 넘침·겹침 없이, 숫자 정렬·글자 크기 일관 ================= */
 @media (max-width:760px){
   /* 공통: 표 숫자 */
@@ -3177,6 +3172,25 @@ html body #view .pv-kv .dd--f{height:32px !important}
   html body #view .pv-list__hd .dd--f{width:100%;max-width:none;min-width:0}
   html body #view .pv-list__hd select:only-of-type+.dd--f{grid-column:1 / -1}
 }
+
+/* ===== 끌어 옮기기 · 터치할 때 글자 선택 막기 ===== */
+html{-webkit-tap-highlight-color:transparent}
+@media (hover:none),(pointer:coarse){
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,textarea,select,[contenteditable="true"],[contenteditable="true"] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+}
+[data-tg] > .mt[data-tid],.cal .ev[data-drag],.mlist > .mc[data-drag]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.mlist__g{display:flex;flex-direction:column;gap:8px}
+html body .mempty span{word-break:keep-all;overflow-wrap:anywhere}
+body.is-dnd,body.is-dnd *{-webkit-user-select:none !important;user-select:none !important;cursor:grabbing !important}
+html:root body .dnd-slot{opacity:1 !important;background:rgba(20,22,28,.035) !important;box-shadow:inset 0 0 0 1.5px rgba(20,22,28,.12) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;border-color:transparent !important}
+html:root body .dnd-slot > *{visibility:hidden !important}
+html:root body .calx .cell .ev.dnd-slot{opacity:.55 !important;outline:1.5px dashed #9EA3AC;outline-offset:-1.5px;box-shadow:none !important;background:transparent !important}
+html:root body .calx .cell .ev.dnd-slot > *{visibility:hidden}
+.dnd-layer,.dnd-layer *{pointer-events:none !important}
+html:root body .cell.dnd-over{background:#EEF2FD !important;box-shadow:inset 0 0 0 1.5px #A9BCEE}
+html:root body .mday.dnd-over{background:var(--ink) !important;color:#fff !important;border-radius:12px}
+html:root body .mday.dnd-over .n,html:root body .mday.dnd-over .w{color:#fff !important}
 </style>
 </head>
 <body>
@@ -3618,6 +3632,7 @@ function mobileLayout(){
   scrollToToday();
 }
 function render(){
+  if(window.__dndActive){ window.__dndPending=true; return; }
   if(!isReady() && LOAD.state!=='cached'){ paintLoad(); return; }
   if(SHARE_KEY){
     const sb=shareBrand();
@@ -3939,8 +3954,8 @@ function calendarView(all){
     const pos=(a,b)=>!multi(a,b)?'':(ds===a?'ev--start':ds===b?'ev--end':'ev--mid');
     cells.push(`<div class="cell ${ds===TODAY?'cell--today':''} ${ds<TODAY?'cell--past':''}" data-date="${ds}">
       <div class="cell__d ${dow===0?'cell__sun':''}"><span class="cn">${d}</span></div>
-      ${evs.map(e=>`<span class="ev ${e.done?'ev--done':''} ${e.type==='이벤트'?'ev--evt':''} ${pos(e.date,e.end)}" draggable="true" data-drag="c:${e.id}" style="--h:${TYPE_HUE[e.type]??262};--c:${toneOf(e.type)}"><b class="evchk" data-toggle-content="${e.id}" title="완료 표시" aria-pressed="${!!e.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></b><span data-content="${e.id}" style="cursor:pointer">${bn(e)}${(e.att&&e.att.length)||(e.attView&&e.attView.length)?'📎':''}${esc(e.type)} · ${esc(e.title||'')}</span></span>`).join('')}
-      ${tks.map(t=>`<span class="ev ev--task ${t.done?'ev--done':''} ${pos(t.start,t.due)}" draggable="true" data-drag="t:${t.id}" style="--h:220${t.area?`;--a:${areaHue(t.area)}`:''};--c:${areaTone(t.area)}" title="${esc(areaLabel(t))}"><b class="evchk" data-toggle-task-btn="${t.id}" title="완료 표시" aria-pressed="${!!t.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></b><span data-edit-task="${t.id}" style="cursor:pointer">${bn(t)}${esc(t.title)}</span></span>`).join('')}
+      ${evs.map(e=>`<span class="ev ${e.done?'ev--done':''} ${e.type==='이벤트'?'ev--evt':''} ${pos(e.date,e.end)}" data-drag="c:${e.id}" style="--h:${TYPE_HUE[e.type]??262};--c:${toneOf(e.type)}"><b class="evchk" data-toggle-content="${e.id}" title="완료 표시" aria-pressed="${!!e.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></b><span data-content="${e.id}" style="cursor:pointer">${bn(e)}${(e.att&&e.att.length)||(e.attView&&e.attView.length)?'📎':''}${esc(e.type)} · ${esc(e.title||'')}</span></span>`).join('')}
+      ${tks.map(t=>`<span class="ev ev--task ${t.done?'ev--done':''} ${pos(t.start,t.due)}" data-drag="t:${t.id}" style="--h:220${t.area?`;--a:${areaHue(t.area)}`:''};--c:${areaTone(t.area)}" title="${esc(areaLabel(t))}"><b class="evchk" data-toggle-task-btn="${t.id}" title="완료 표시" aria-pressed="${!!t.done}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></b><span data-edit-task="${t.id}" style="cursor:pointer">${bn(t)}${esc(t.title)}</span></span>`).join('')}
       <button class="cell__add" data-newdate="${ds}" aria-label="${d}일 추가">+</button>
     </div>`);
   }
@@ -4096,7 +4111,7 @@ const mChip=(attr,label,on,n)=>`<button class="mchipb" ${attr} aria-pressed="${!
 function mTaskCard(t,showBrand=true){
   const st=taskState(t), b=brandOf(t.brandId), ow=ownersOf(t);
   const meta=[showBrand&&b?b.name:'', ow.length>2?ow.slice(0,2).join(', ')+' 외 '+(ow.length-2):ow.join(', '), areaLabel(t)].filter(Boolean).map(esc).join(' · ');
-  return `<div class="mt ${t.done?'is-done':''}">
+  return `<div class="mt ${t.done?'is-done':''}" data-tid="${t.id}">
     <button class="mt__chk" data-toggle-task-btn="${t.id}" aria-label="완료 표시" aria-pressed="${!!t.done}">${MI.chk}</button>
     <div class="mt__b" data-edit-task="${t.id}">
       <div class="mt__t">${t.priority==='긴급'?'<em>긴급</em>':''}${esc(t.title)}</div>
@@ -4122,12 +4137,13 @@ function mTasksView(){
   const f=UI.mFilter&&UI.mFilter!=='today'&&G[UI.mFilter]?UI.mFilter:'all';
   const byDue=(x,y)=>(x.due||'9999-99-99').localeCompare(y.due||'9999-99-99')||PRIOS.indexOf(x.priority)-PRIOS.indexOf(y.priority);
   let body;
+  const byOrd=(x,y)=>taskRk(x)-taskRk(y)||byDue(x,y);
   if(f==='all'){
-    const groups=[['지연',G.late],['오늘',G.today],['이번 주',G.week],['이후',open.filter(t=>t.due&&t.due>wk1)],['마감 없음',open.filter(t=>!t.due)]].filter(([,r])=>r.length);
-    body=groups.map(([k,r])=>`<div class="mgrp"><b>${k}</b><span>${r.length}</span></div>${r.sort(byDue).map(t=>mTaskCard(t)).join('')}`).join('');
+    const groups=[['지연',G.late,'late'],['오늘',G.today,'today'],['이번 주',G.week,'week'],['이후',open.filter(t=>t.due&&t.due>wk1),'later'],['마감 없음',open.filter(t=>!t.due),'none']].filter(([,r])=>r.length);
+    body=groups.map(([k,r,tg])=>`<div class="mgrp"><b>${k}</b><span>${r.length}</span></div><div class="mlist__g" data-tg="${tg}">${r.sort(byOrd).map(t=>mTaskCard(t)).join('')}</div>`).join('');
   } else {
-    const r=G[f].slice().sort(f==='done'?(x,y)=>(y.due||'').localeCompare(x.due||''):byDue);
-    body=r.map(t=>mTaskCard(t)).join('');
+    const r=G[f].slice().sort(f==='done'?(x,y)=>(y.due||'').localeCompare(x.due||''):byOrd);
+    body=r.length? `<div class="mlist__g" ${f==='done'?'':'data-tg="flat"'}>${r.map(t=>mTaskCard(t)).join('')}</div>` : '';
   }
   const me=DB.settings.me||'';
   return `<section class="mv">
@@ -4170,7 +4186,7 @@ function mCalView(forceBid){
   const card=it=>{ const o=it.o, isC=it.k==='c', b=brandOf(o.brandId);
     const from=isC?o.date:(o.start||o.due), to=isC?(o.end||o.date):o.due;
     const meta=[!bf&&b?b.name:'', from&&to&&from!==to?`${md(from)} ~ ${md(to)}`:'', isC?'':ownersOf(o).join(', ')].filter(Boolean).map(esc).join(' · ');
-    return `<div class="mc ${o.done?'is-done':''} ${isC?'':'mc--task'} ${isC&&o.type==='이벤트'?'mc--evt':''}" ${isC?'':`data-tid="${o.id}"`} style="--h:${hueOf(it)}${!isC&&o.area?`;--a:${areaHue(o.area)}`:''};--c:${toneIt(it)}">
+    return `<div class="mc ${o.done?'is-done':''} ${isC?'':'mc--task'} ${isC&&o.type==='이벤트'?'mc--evt':''}" data-drag="${isC?'c':'t'}:${o.id}" ${isC?'':`data-tid="${o.id}"`} style="--h:${hueOf(it)}${!isC&&o.area?`;--a:${areaHue(o.area)}`:''};--c:${toneIt(it)}">
       <button class="mt__chk" ${isC?`data-toggle-content="${o.id}"`:`data-toggle-task-btn="${o.id}"`} aria-label="완료 표시" aria-pressed="${!!o.done}">${MI.chk}</button>
       <div class="mt__b" ${isC?`data-content="${o.id}"`:`data-edit-task="${o.id}"`}><div class="mt__t">${esc(o.title||(isC?o.type:'(제목 없음)'))}</div>${meta?`<div class="mt__m">${meta}</div>`:''}</div>
       <span class="mc__tag">${isC?esc(o.type):esc(o.area||'업무')}</span></div>`; };
@@ -4186,7 +4202,7 @@ function mCalView(forceBid){
       <button class="mgrab" data-mcaltoggle aria-label="${open?'접기':'펼치기'}"><i></i></button>
     </div>
     <div class="mday__hd"><b>${sd.getMonth()+1}월 ${sd.getDate()}일 ${WD_KO[sd.getDay()]}요일</b><span>${list.length}건</span></div>
-    <div class="mlist">${list.length?list.map(card).join(''):`<div class="mempty"><b>일정이 없어요</b><span>+ 로 이 날에 추가하세요 · 날짜를 옮기려면 일정을 눌러 날짜를 바꾸세요</span></div>`}</div>
+    <div class="mlist">${list.length?list.map(card).join(''):`<div class="mempty"><b>일정이 없어요</b><span>+ 로 이 날에 추가하세요<br>일정은 꾹 눌러 위 날짜로 끌면 옮겨져요</span></div>`}</div>
     <input type="hidden" id="mCalSelDate" value="${sel}">
   </section>`;
 }
@@ -4200,10 +4216,10 @@ function mBrandsView(){
     if(UI.tab==='calendar'){ return mCalView(b.id).replace('<section class="mv">',`<section class="mv">${mSeg(tabs.map(([k,l])=>[k,l]),UI.tab,'data-mbtab')}`); }
     if(UI.tab==='tasks'){
       const who=myFilter(), all=DB.tasks.filter(t=>t.brandId===b.id&&(!who||hasOwner(t,who)));
-      const open=all.filter(t=>!t.done).sort((x,y)=>(x.due||'9999-99-99').localeCompare(y.due||'9999-99-99'));
+      const open=all.filter(t=>!t.done).sort((x,y)=>taskRk(x)-taskRk(y)||(x.due||'9999-99-99').localeCompare(y.due||'9999-99-99'));
       const done=all.filter(t=>t.done&&(t.due||'').startsWith(ym)).sort((x,y)=>(y.due||'').localeCompare(x.due||''));
       inner=`<div class="mbar"><span class="mbar__t">${open.length}건 진행 중</span>${mMine()}</div>
-        <div class="mlist">${open.length?open.map(t=>mTaskCard(t,false)).join(''):'<div class="mempty"><b>할 일이 없어요</b><span>오른쪽 아래 + 로 업무를 추가하세요</span></div>'}
+        <div class="mlist">${open.length?`<div class="mlist__g" data-tg="flat">${open.map(t=>mTaskCard(t,false)).join('')}</div>`:'<div class="mempty"><b>할 일이 없어요</b><span>오른쪽 아래 + 로 업무를 추가하세요</span></div>'}
         ${done.length?`<div class="mgrp"><b>${Number(ym.slice(5))}월 완료</b><span>${done.length}</span></div>${done.map(t=>mTaskCard(t,false)).join('')}`:''}</div>`;
     } else { try{ inner=viewHtml(); }catch(e){ inner='<div class="mempty"><b>이 화면을 그리지 못했어요</b></div>'; } }
     return `<section class="mv">
@@ -4423,12 +4439,13 @@ function taskBoard(bid){
     week:open.filter(t=>t.due&&t.due>TODAY&&t.due<=wk1), all:open, done:sc.filter(t=>t.done&&(t.due||'').startsWith(ym)) };
   const f=UI.mFilter&&UI.mFilter!=='today'&&G[UI.mFilter]?UI.mFilter:'all';
   const byDue=(x,y)=>(x.due||'9999-99-99').localeCompare(y.due||'9999-99-99')||PRIOS.indexOf(x.priority)-PRIOS.indexOf(y.priority);
-  const grid=r=>`<div class="tcards">${r.map(t=>mTaskCard(t,!bid)).join('')}</div>`;
+  const byOrd=(x,y)=>taskRk(x)-taskRk(y)||byDue(x,y);
+  const grid=(r,tg)=>`<div class="tcards" ${tg?`data-tg="${tg}"`:''}>${r.map(t=>mTaskCard(t,!bid)).join('')}</div>`;
   let body;
   if(f==='all'){
-    body=[['지연',G.late],['오늘',G.today],['이번 주',G.week],['이후',open.filter(t=>t.due&&t.due>wk1)],['마감 없음',open.filter(t=>!t.due)]]
-      .filter(([,r])=>r.length).map(([k,r])=>`<div class="mgrp"><b>${k}</b><span>${r.length}</span></div>${grid(r.sort(byDue))}`).join('');
-  } else body = G[f].length ? grid(G[f].slice().sort(f==='done'?(x,y)=>(y.due||'').localeCompare(x.due||''):byDue)) : '';
+    body=[['지연',G.late,'late'],['오늘',G.today,'today'],['이번 주',G.week,'week'],['이후',open.filter(t=>t.due&&t.due>wk1),'later'],['마감 없음',open.filter(t=>!t.due),'none']]
+      .filter(([,r])=>r.length).map(([k,r,tg])=>`<div class="mgrp"><b>${k}</b><span>${r.length}</span></div>${grid(r.sort(byOrd),tg)}`).join('');
+  } else body = G[f].length ? (f==='done'? grid(G[f].slice().sort((x,y)=>(y.due||'').localeCompare(x.due||''))) : grid(G[f].slice().sort(byOrd),'flat')) : '';
   const brands = DB.brands.filter(b=>!b.hidden&&live.some(t=>t.brandId===b.id));
   return `<div class="tboard ux">
     ${uxHd('업무',`${bid?esc(brandOf(bid)?.name||'')+' · ':''}할 일 ${G.all.length}건${G.late.length?` · 지연 ${G.late.length}건`:''}`,uxBtn('task-new','업무 추가'))}
@@ -6774,24 +6791,249 @@ function flipMove(els, mutate){
 function setTaskOrder(ids){
   ids.forEach((x,n)=>{ const tk=DB.tasks.find(y=>y.id===x); if(tk && tk.rank!==(n+1)*10){ tk.rank=(n+1)*10; tk.dirty=true; } });
 }
-let __calDrag=null;
-function calDragOver(cell,e){
-  const d=__calDrag; if(!d) return;
-  const others=calSingles(cell).filter(x=>x!==d.el);
-  let before=null; for(const el of others){ const r=el.getBoundingClientRect(); if(e.clientY<r.top+r.height/2){ before=el; break; } }
-  const anchor=before || (others.length? others[others.length-1].nextElementSibling : cell.querySelector('.cell__add'));
-  if(d.el.parentElement===cell && (d.el.nextElementSibling===anchor || d.el===anchor)) return;
-  const moving=[...new Set([...calSingles(cell), ...calSingles(d.el.parentElement)])].filter(x=>x!==d.el);
-  flipMove(moving, ()=>cell.insertBefore(d.el, anchor));
+
+/* =========================================================
+   끌어 옮기기 — 마우스·터치 공용 하나로
+   · 마우스: 누른 채 살짝(5px) 움직이면 바로 들림
+   · 터치: 꾹(0.3초) 누르면 들림, 그 전에 움직이면 그냥 스크롤
+   · 들린 카드는 손가락·커서를 따라다니고, 놓을 자리는 다른 카드가 비켜나며 미리 보임
+   · 끄는 동안 글자 선택·길게 누르기 메뉴·화면 다시 그리기를 막음
+   ========================================================= */
+const DND=[]; let __dnd=null;
+function dndUse(key,cfg){ const i=DND.findIndex(c=>c.key===key); cfg.key=key; if(i<0) DND.push(cfg); else DND[i]=cfg; }
+/* 들린 카드 그림자: 조상 클래스를 display:contents 로 흉내 내 원래 모양 그대로 */
+function dndGhost(item){
+  const r=item.getBoundingClientRect();
+  let root=null, leaf=null;
+  for(let a=item.parentElement; a && a!==document.body && a!==document.documentElement; a=a.parentElement){
+    const w=document.createElement(a.tagName);
+    if(a.id) w.id=a.id; if(a.className&&typeof a.className==='string') w.className=a.className;
+    const st=a.getAttribute('style'); if(st) w.setAttribute('style',st);
+    w.style.setProperty('display','contents','important');
+    if(root) w.appendChild(root); else leaf=w;
+    root=w;
+  }
+  const g=item.cloneNode(true);
+  g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));
+  g.classList.remove('dnd-slot','ev--start','ev--mid','ev--end'); g.classList.add('dnd-ghost');
+  /* 캘린더 기간 일정은 옆 칸까지 이어 그린 막대라, 들 때는 한 칸 크기의 알약으로 */
+  const cell=item.closest('.cell'); const w=cell? Math.min(r.width, cell.getBoundingClientRect().width-10) : r.width;
+  const left=cell? Math.max(r.left, cell.getBoundingClientRect().left+5) : r.left;
+  Object.assign(g.style,{position:'fixed',left:left+'px',top:r.top+'px',height:r.height+'px',boxSizing:'border-box'});
+  g.style.setProperty('width',w+'px','important'); g.style.setProperty('max-width',w+'px','important'); g.style.setProperty('margin','0','important');
+  [['transition','none'],['z-index','10000'],['pointer-events','none'],['filter','drop-shadow(0 16px 24px rgba(20,22,28,.26))'],['will-change','transform'],['cursor','grabbing'],['opacity','1']].forEach(([k,v])=>g.style.setProperty(k,v,'important'));
+  /* 반투명 카드는 들었을 때 밑이 비치지 않게 흰 바탕에 섞은 불투명 색으로 */
+  const bg=getComputedStyle(item).backgroundColor, m=/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(bg||'');
+  if(m){ const al=m[4]==null?1:Number(m[4]); const mix=v=>Math.round(Number(v)*al+255*(1-al)); g.style.setProperty('background-color',`rgb(${mix(m[1])},${mix(m[2])},${mix(m[3])})`,'important'); }
+  g.style.setProperty('backdrop-filter','none','important');
+  (leaf||document.body).appendChild(g);
+  const box=root||g; box.classList.add('dnd-layer'); document.body.appendChild(box);
+  return {g, box, r:{left,top:r.top}};
 }
-function calDrop(cell){
-  const d=__calDrag; __calDrag=null; if(!d) return;
-  d.el.classList.remove('is-slot');
-  const date=cell.dataset.date, t=DB.tasks.find(x=>x.id===d.id); if(!t) return render();
-  const ids=calSingles(cell).map(el=>el.dataset.drag.slice(2));
-  if((t.due||t.start)!==date) moveItem('t:'+d.id, date, true);
-  setTaskOrder(ids); quietSave();
+function dndScroller(el,axis){
+  for(let a=el; a && a!==document.body; a=a.parentElement){
+    const cs=getComputedStyle(a), ov=axis==='x'?cs.overflowX:cs.overflowY;
+    if(/(auto|scroll)/.test(ov) && (axis==='x'? a.scrollWidth>a.clientWidth+1 : a.scrollHeight>a.clientHeight+1)) return a;
+  }
+  return axis==='y'? document.scrollingElement : null;
 }
+function dndItems(cfg,list){ return cfg.items? cfg.items(list) : [...list.children].filter(x=>x.matches(cfg.item)); }
+/* 포인터 위치 앞에 올 카드 (세로 목록·격자 모두). 비켜나는 중인 카드는 움직임을 뺀 제자리로 계산 */
+function dndRect(e){ const r=e.getBoundingClientRect(), t=getComputedStyle(e).transform; if(!t||t==='none') return r; const m=new DOMMatrixReadOnly(t); return {left:r.left-m.m41,top:r.top-m.m42,width:r.width,height:r.height,right:r.right-m.m41,bottom:r.bottom-m.m42}; }
+function dndAnchor(cfg,list,x,y,item){
+  const its=dndItems(cfg,list).filter(e=>e!==item), rs=its.map(dndRect);
+  const grid=rs.some((r,i)=>i>0 && Math.abs(r.top-rs[i-1].top)<2);
+  for(let i=0;i<its.length;i++){ const r=rs[i];
+    if(grid? (y<r.top || (y<=r.bottom && x<r.left+r.width/2)) : y<r.top+r.height/2) return its[i]; }
+  if(its.length) return its[its.length-1].nextElementSibling;
+  return cfg.tail? cfg.tail(list) : null;
+}
+function dndEnd(cancel){
+  const d=__dnd; if(!d) return; __dnd=null;
+  clearTimeout(d.timer); cancelAnimationFrame(d.raf);
+  window.removeEventListener('pointermove',dndMove); window.removeEventListener('pointerup',dndUp); window.removeEventListener('pointercancel',dndCancel);
+  document.removeEventListener('touchmove',dndTouch,{passive:false}); window.removeEventListener('keydown',dndKey,true);
+  if(!d.on) return;
+  const {cfg,item}=d;
+  if(d.over) d.over.classList.remove('dnd-over');
+  if(cancel && d.home.parent.isConnected){ d.home.parent.insertBefore(item, d.home.next && d.home.next.parentElement===d.home.parent ? d.home.next : null); }
+  const eat=ev=>{ ev.stopPropagation(); ev.preventDefault(); };
+  window.addEventListener('click',eat,true); setTimeout(()=>window.removeEventListener('click',eat,true),350);
+  const finish=()=>{
+    d.ghost.box.remove(); item.classList.remove('dnd-slot'); document.body.classList.remove('is-dnd');
+    window.__dndActive=false;
+    if(!cancel){
+      const list=item.isConnected? item.parentElement.closest(cfg.list||'#__none') : null;
+      const moved = list && (list!==d.home.parent.closest(cfg.list) || dndItems(cfg,list).indexOf(item)!==d.homeIdx);
+      try{
+        if(d.target) cfg.drop({item, target:d.target, from:d.from});
+        else if(moved) cfg.drop({item, list, from:d.from, ids:dndItems(cfg,list).map(cfg.idOf)});
+      }catch(e){ console.error('drop',e); }
+    }
+    if(window.__dndPending){ window.__dndPending=false; render(); }
+  };
+  /* 그림자가 놓일 자리로 내려앉는 짧은 마무리 */
+  const g=d.ghost.g, to=(!cancel&&d.target)? null : (item.isConnected? item.getBoundingClientRect() : null);
+  g.style.setProperty('transition','transform .16s cubic-bezier(.2,.8,.2,1), opacity .16s','important');
+  if(to) g.style.transform=`translate3d(${to.left-d.ghost.r.left}px,${to.top-d.ghost.r.top}px,0)`;
+  else { g.style.setProperty('opacity','0','important'); g.style.transform+=' scale(.92)'; }
+  setTimeout(finish,170);
+}
+function dndCancel(){ dndEnd(true); }
+function dndKey(e){ if(e.key==='Escape'){ e.preventDefault(); dndEnd(true); } }
+function dndTouch(e){ if(__dnd && __dnd.on) e.preventDefault(); }
+function dndUp(e){ const d=__dnd; if(!d) return; if(e&&e.clientX!=null){ d.x=e.clientX; d.y=e.clientY; }
+  if(!d.on && !d.touch && Math.hypot(d.x-d.sx,d.y-d.sy)>5) dndStart();
+  if(!d.on){ dndEnd(true); return; } dndPlace(); dndEnd(false); }
+function dndStart(){
+  const d=__dnd; if(!d||d.on) return;
+  d.on=true; window.__dndActive=true;
+  if(d.touch && navigator.vibrate) try{ navigator.vibrate(10); }catch(e){}
+  try{ window.getSelection().removeAllRanges(); }catch(e){}
+  d.ghost=dndGhost(d.item);
+  d.item.classList.add('dnd-slot'); document.body.classList.add('is-dnd');
+  dndPlace(); dndLoop();
+}
+function dndMove(e){
+  const d=__dnd; if(!d) return;
+  d.x=e.clientX; d.y=e.clientY;
+  if(!d.on){
+    const far=Math.hypot(d.x-d.sx,d.y-d.sy);
+    if(d.touch){ if(far>8) dndEnd(true); return; }
+    if(far>5) dndStart(); else return;
+  }
+  dndPlace();
+}
+function dndPlace(){
+  const d=__dnd; if(!d||!d.on) return;
+  const {cfg,item}=d;
+  const hit=document.elementFromPoint(d.x,d.y);
+  let over=null; d.target=null;
+  const tgt=hit&&cfg.target? hit.closest(cfg.target) : null;
+  if(tgt && (!cfg.targetOk || cfg.targetOk(tgt,item))){ d.target=tgt; over=tgt; }
+  else {
+    const list=hit&&cfg.list? hit.closest(cfg.list) : null;
+    if(list){
+      const can=(!cfg.sortable||cfg.sortable(item)) && (!cfg.accepts||cfg.accepts(list,item,d.from));
+      if(can){
+        const anchor=dndAnchor(cfg,list,d.x,d.y,item);
+        if(!(item.parentElement===list && (item.nextElementSibling===anchor || item===anchor))){
+          const old=item.parentElement;
+          const moving=[...new Set([...dndItems(cfg,list), ...(old&&old.closest(cfg.list)?dndItems(cfg,old.closest(cfg.list)):[])])].filter(x=>x!==item);
+          flipMove(moving, ()=>list.insertBefore(item, anchor && anchor.parentElement===list ? anchor : null));
+        }
+      } else if(cfg.listTarget && (!cfg.targetOk || cfg.targetOk(list,item))){ d.target=list; over=list; }
+    }
+  }
+  if(over!==d.over){ if(d.over) d.over.classList.remove('dnd-over'); if(over) over.classList.add('dnd-over'); d.over=over; }
+  /* 날짜 칸 위에서는 카드를 작게 줄여 손가락 위로 띄워, 놓을 날짜가 가려지지 않게 */
+  const g=d.ghost.g, small=!!(d.target && cfg.shrink && d.target.matches(cfg.shrink));
+  if(small!==!!d.small){ d.small=small; g.style.setProperty('transition','transform .14s cubic-bezier(.2,.8,.2,1)','important'); clearTimeout(d.tt); d.tt=setTimeout(()=>{ if(__dnd===d) g.style.setProperty('transition','none','important'); },150); }
+  if(small){ const w=g.offsetWidth, h=g.offsetHeight; g.style.transform=`translate3d(${d.x-(d.ghost.r.left+w/2)}px,${d.y-58-(d.ghost.r.top+h/2)}px,0) scale(.5)`; }
+  else g.style.transform=`translate3d(${d.x-d.sx}px,${d.y-d.sy}px,0) scale(1.03)`;
+}
+/* 가장자리에 가면 저절로 스크롤 (세로: 화면·목록 / 가로: 날짜 줄 같은 가로 목록) */
+function dndLoop(){
+  const d=__dnd; if(!d||!d.on) return;
+  let moved=false;
+  const hit=document.elementFromPoint(d.x,d.y)||d.item;
+  const sy=dndScroller(hit,'y'), vh=window.innerHeight;
+  if(sy){
+    const r=sy===document.scrollingElement? {top:0,bottom:vh} : sy.getBoundingClientRect();
+    const hdr=document.querySelector('.m .mtop'); const top=Math.max(r.top, 0, hdr? hdr.getBoundingClientRect().bottom : 0), bot=Math.min(r.bottom, vh);
+    const E=56; let v=0;
+    if(d.y<top+E) v=-Math.ceil((top+E-d.y)/4); else if(d.y>bot-E) v=Math.ceil((d.y-(bot-E))/4);
+    if(v){ const b=sy.scrollTop; sy.scrollTop+=Math.max(-18,Math.min(18,v)); moved=moved||sy.scrollTop!==b; }
+  }
+  const sx=dndScroller(hit,'x');
+  if(sx){ const r=sx.getBoundingClientRect(), E=40; let v=0;
+    if(d.x<r.left+E) v=-Math.ceil((r.left+E-d.x)/4); else if(d.x>r.right-E) v=Math.ceil((d.x-(r.right-E))/4);
+    if(v){ const b=sx.scrollLeft; sx.scrollLeft+=Math.max(-16,Math.min(16,v)); moved=moved||sx.scrollLeft!==b; } }
+  if(moved) dndPlace();
+  d.raf=requestAnimationFrame(dndLoop);
+}
+if(!window.__dndInit){ window.__dndInit=1;
+  document.addEventListener('pointerdown',e=>{
+    if(__dnd || e.button!==0 || !e.isPrimary) return;
+    if(document.body.classList.contains('ro')) return;
+    for(const cfg of DND){
+      const item=e.target.closest(cfg.item); if(!item) continue;
+      if(e.target.closest('input,textarea,select,a[href]'+(cfg.skip?','+cfg.skip:''))) return;
+      if(cfg.enabled && !cfg.enabled(item)) return;
+      const touch=e.pointerType!=='mouse';
+      __dnd={cfg,item,touch,on:false,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,
+        from:cfg.list? item.parentElement.closest(cfg.list) : null,
+        home:{parent:item.parentElement,next:item.nextElementSibling}, homeIdx:0};
+      __dnd.homeIdx = __dnd.from? dndItems(cfg,__dnd.from).indexOf(item) : 0;
+      window.addEventListener('pointermove',dndMove); window.addEventListener('pointerup',dndUp); window.addEventListener('pointercancel',dndCancel);
+      document.addEventListener('touchmove',dndTouch,{passive:false}); window.addEventListener('keydown',dndKey,true);
+      if(touch) __dnd.timer=setTimeout(dndStart,300);
+      return;
+    }
+  });
+  /* 꾹 누를 때 뜨는 메뉴(복사·공유 등) 막기 */
+  document.addEventListener('contextmenu',e=>{ if(__dnd || DND.some(c=>e.target.closest&&e.target.closest(c.item))) e.preventDefault(); });
+  document.addEventListener('selectstart',e=>{ if(__dnd) e.preventDefault(); });
+  document.addEventListener('dragstart',e=>{ if(DND.some(c=>e.target.closest&&e.target.closest(c.item))) e.preventDefault(); });
+}
+
+/* 업무 순서 값 (노션 '순서'). 없으면 맨 뒤 */
+function taskRk(t){ return t.rank==null||t.rank===''? 1e9 : Number(t.rank); }
+/* 업무를 다른 마감 묶음에 놓았을 때 마감일 */
+function taskToGroup(t,tg){
+  const [,wk1]=weekRange();
+  const to={today:TODAY, week:shiftDays(TODAY,1), later:shiftDays(wk1,1)}[tg];
+  const wasAuto=!t.week||t.week===autoWeek(t.due);
+  if(tg==='none') t.due='';
+  else if(!to) return false;
+  else if(t.due){ moveItem('t:'+t.id,to,true); return true; }
+  else { t.due=to; if(t.start&&t.start>to) t.start=to; }
+  if(wasAuto) t.week=autoWeek(t.due);
+  t.dirty=true; return true;
+}
+/* 기간 일정은 잡은 칸 기준으로 같은 만큼 밀기 (첫날을 끌면 첫날이, 가운데를 끌면 그 날이 놓은 칸에 오도록) */
+function moveFrom(payload,from,to){
+  const [k,id]=payload.split(':'); const o=k==='c'? DB.contents.find(x=>x.id===id) : DB.tasks.find(x=>x.id===id); if(!o) return;
+  const anchor=k==='c'? o.date : (o.due||o.start); if(!anchor||!from) return moveItem(payload,to);
+  moveItem(payload, shiftDays(anchor, daysBetween(from,to)));
+}
+const mdKo=ds=>`${Number(ds.slice(5,7))}월 ${Number(ds.slice(8))}일`;
+/* 업무 카드 (PC 업무 보드 · 모바일 업무): 같은 묶음 안에선 순서, 다른 묶음에 놓으면 마감일이 그 묶음으로 */
+dndUse('task',{ item:'[data-tg] > .mt[data-tid]', list:'[data-tg]', skip:'.mt__chk',
+  idOf:el=>el.dataset.tid,
+  accepts:(list,item,from)=> list===from || (!!from && list.parentElement===from.parentElement && from.dataset.tg!=='flat' && !['flat','late'].includes(list.dataset.tg)),
+  drop:({item,list,from,ids})=>{
+    const t=DB.tasks.find(x=>x.id===item.dataset.tid); if(!t) return render();
+    const moved=list!==from && taskToGroup(t,list.dataset.tg);
+    setTaskOrder(ids);
+    if(moved){ save(); render(); toast(t.due? `마감일을 ${mdKo(t.due)}로 옮겼어요` : '마감일을 비웠어요'); }
+    else quietSave();
+  } });
+/* PC 캘린더: 하루짜리 업무는 날짜 이동 + 그 날 순서, 일정·기간 업무는 날짜 칸에 놓으면 그 날로 */
+dndUse('cal',{ item:'.cal .cell[data-date] .ev[data-drag]', list:'.cell[data-date]', skip:'.evchk', listTarget:true,
+  sortable:el=>el.matches('.ev--task:not(.ev--start):not(.ev--mid):not(.ev--end)'),
+  items:cell=>calSingles(cell), tail:cell=>cell.querySelector('.cell__add'),
+  targetOk:(cell,item)=>cell!==item.closest('.cell'),
+  idOf:el=>el.dataset.drag.slice(2),
+  drop:({item,list,target,ids})=>{
+    if(target){ moveFrom(item.dataset.drag, item.closest('.cell')?.dataset.date, target.dataset.date); return; }
+    const id=item.dataset.drag.slice(2), t=DB.tasks.find(x=>x.id===id); if(!t) return render();
+    const date=list.dataset.date; const moved=(t.due||t.start)!==date;
+    if(moved) moveItem('t:'+id,date,true);
+    setTaskOrder(ids);
+    if(moved){ save(); render(); } else quietSave();
+  } });
+/* 모바일 캘린더: 위 날짜(가로 줄·달력)에 놓으면 그 날로, 목록 안에선 업무 순서 */
+dndUse('mcal',{ item:'.mv .mlist > .mc[data-drag]', list:'.mv .mlist', target:'.mday[data-msel]', skip:'.mt__chk', shrink:'.mday',
+  sortable:el=>el.classList.contains('mc--task'),
+  items:list=>[...list.querySelectorAll(':scope > .mc--task[data-tid]')],
+  targetOk:d=>d.dataset.msel!==(document.getElementById('mCalSelDate')||{}).value,
+  idOf:el=>el.dataset.tid,
+  drop:({item,target,ids})=>{
+    if(target){ const ds=target.dataset.msel; moveFrom(item.dataset.drag, (document.getElementById('mCalSelDate')||{}).value, ds); toast(`${mdKo(ds)}로 옮겼어요`); return; }
+    setTaskOrder(ids); quietSave();
+  } });
+
 /* 화면은 이미 바뀐 상태 — 다시 그리지 않고 저장·노션 반영만 (헤더 깜빡임 방지) */
 function quietSave(){ window.__quietPush=true; save(); }
 function moveItem(payload,target,noRender){
@@ -6827,17 +7069,7 @@ function bindCalendar(){
     document.querySelectorAll('#view [data-newdate]').forEach(el=>el.remove());
     return;
   }
-  document.querySelectorAll('[data-drag]').forEach(el=>{
-    el.addEventListener('dragstart',e=>{ e.dataTransfer.setData('text/plain', el.dataset.drag); e.dataTransfer.effectAllowed='move';
-      const single=el.matches('.ev--task:not(.ev--start):not(.ev--mid):not(.ev--end)');
-      __calDrag= single? {id:el.dataset.drag.slice(2), el} : null;
-      if(single) requestAnimationFrame(()=>el.classList.add('is-slot')); });
-    el.addEventListener('dragend',()=>{ if(__calDrag && __calDrag.el===el){ __calDrag=null; el.classList.remove('is-slot'); render(); } });
-  });
   document.querySelectorAll('.cell[data-date]').forEach(cell=>{
-    cell.addEventListener('dragover',e=>{ e.preventDefault(); e.dataTransfer.dropEffect='move'; calDragOver(cell,e); });
-    cell.addEventListener('drop',e=>{ e.preventDefault(); const p=e.dataTransfer.getData('text/plain'); if(!p) return;
-      if(__calDrag && p==='t:'+__calDrag.id) calDrop(cell); else moveItem(p, cell.dataset.date); });
     cell.addEventListener('mousedown',e=>{ if(e.target.closest('.ev, .cell__add')) return; e.preventDefault(); selA=selB=cell.dataset.date; paintSel(); });
     cell.addEventListener('mouseenter',()=>{ if(selA){ selB=cell.dataset.date; paintSel(); } });
   });
@@ -7622,49 +7854,7 @@ const brandByName=nm=>{
 /* =========================================================
    EVENTS
    ========================================================= */
-/* 모바일 캘린더: 업무 카드를 꾹 누르면 들리고, 끌면 다른 카드가 비켜나며 순서가 바뀜 */
-function mSortInit(){
-  const list=document.querySelector('.mv .mlist'); if(!list || !list.querySelector('.mc--task[data-tid]')) return;
-  let timer=null;
-  list.addEventListener('pointerdown',e=>{
-    const card=e.target.closest('.mc--task[data-tid]'); if(!card || e.target.closest('.mt__chk')) return;
-    const sx=e.clientX, sy=e.clientY;
-    const off=()=>{ clearTimeout(timer); window.removeEventListener('pointermove',pre); window.removeEventListener('pointerup',off); window.removeEventListener('pointercancel',off); };
-    const pre=ev=>{ if(Math.abs(ev.clientX-sx)>8||Math.abs(ev.clientY-sy)>8) off(); };
-    window.addEventListener('pointermove',pre); window.addEventListener('pointerup',off); window.addEventListener('pointercancel',off);
-    timer=setTimeout(()=>{ off(); mSortStart(list,card,sy); },380);
-  });
-  list.querySelectorAll('.mc--task').forEach(c=>c.addEventListener('contextmenu',ev=>ev.preventDefault()));
-}
-function mSortStart(list,card,y0){
-  if(navigator.vibrate) navigator.vibrate(12);
-  card.classList.add('is-lift'); list.classList.add('is-sorting');
-  let dy=0;
-  const tasks=()=>[...list.querySelectorAll('.mc--task[data-tid]')];
-  const stopScroll=ev=>ev.preventDefault();
-  document.addEventListener('touchmove',stopScroll,{passive:false});
-  const move=ev=>{
-    dy=ev.clientY-y0; card.style.transform=`translateY(${dy}px) scale(1.03)`;
-    const mid=card.offsetTop+card.offsetHeight/2+dy;
-    const others=tasks().filter(x=>x!==card);
-    let before=null; for(const el of others){ if(mid<el.offsetTop+el.offsetHeight/2){ before=el; break; } }
-    const anchor=before || (others.length? others[others.length-1].nextElementSibling : null);
-    if(card.nextElementSibling===anchor || card===anchor) return;
-    const top0=card.offsetTop;
-    flipMove(others, ()=>list.insertBefore(card, anchor));
-    y0+=card.offsetTop-top0; dy=ev.clientY-y0; card.style.transform=`translateY(${dy}px) scale(1.03)`;
-  };
-  const up=()=>{
-    window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',up);
-    document.removeEventListener('touchmove',stopScroll);
-    card.style.transition='transform .18s cubic-bezier(.2,.8,.2,1)'; card.style.transform='';
-    const eat=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; card.addEventListener('click',eat,{capture:true,once:true}); setTimeout(()=>card.removeEventListener('click',eat,{capture:true}),400);
-    setTimeout(()=>{ card.classList.remove('is-lift'); list.classList.remove('is-sorting'); card.style.transition=''; setTaskOrder(tasks().map(x=>x.dataset.tid)); quietSave(); },190);
-  };
-  window.addEventListener('pointermove',move); window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up);
-}
 function bind(){
-  setTimeout(mSortInit,0);
   writeHash();
   document.querySelectorAll('[data-brand]').forEach(el=>el.onclick=()=>{
     UI.brand=el.dataset.brand; UI.tab='calendar';
