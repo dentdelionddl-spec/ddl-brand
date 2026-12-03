@@ -3,6 +3,12 @@
 -- API(/api/notion action 'productdev' · 'collabs')는 서비스 롤로 public 뷰만 읽습니다. anon·authenticated 에는 주지 않습니다.
 -- 인플루언서 실명·연락처·주소, 송장번호는 뷰에 넣지 않습니다.
 
+GRANT USAGE ON SCHEMA notion TO service_role;
+GRANT SELECT ON TABLE notion.product_dev TO service_role;
+GRANT SELECT ON TABLE notion.collaborations TO service_role;
+-- 인플루언서는 화면에 쓰는 칸만 (실명·연락처·주소 제외)
+GRANT SELECT (notion_page_id, deleted_at, "핸들", "등급", "팔로워수", "플랫폼", "카테고리") ON TABLE notion.influencers TO service_role;
+
 CREATE OR REPLACE VIEW public.product_dev_read WITH (security_invoker = true) AS
 SELECT
   notion_page_id AS id,
