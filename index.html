@@ -3118,6 +3118,10 @@ html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-
 html body input.dd-in,html body .modal .f input.dd-in:not([type=checkbox]):not([type=file]),html body #view input.dd-in:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-right:32px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2346484f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:10px 6px !important}
 html body input.dd-in[aria-expanded="true"],html body .modal .f input.dd-in[aria-expanded="true"]:not([type=checkbox]){box-shadow:0 0 0 1px var(--accent) inset,0 0 0 3px var(--accent-bg) !important}
 
+/* 이니셜 프로필 (PC 사이드 메뉴 · 모바일 메뉴) */
+html body .avatar{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#14161C;color:#fff;display:inline-grid;place-items:center;font:700 9.5px/1 var(--sans);letter-spacing:.02em}
+html body .avatar--m{width:26px;height:26px;font-size:10.5px}
+
 /* 모바일 메인 메뉴: 하단 탭 대신 햄버거 → 왼쪽에서 열리는 메뉴 (PC 사이드 메뉴와 같은 항목) */
 html body .m{padding-bottom:0 !important}
 html body .m .mmain{padding-bottom:96px !important}
@@ -3670,6 +3674,18 @@ const ICON={
   user:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 0 0 2.57 1.07c1.54-.94 3.31.83 2.37 2.37a1.72 1.72 0 0 0 1.07 2.57c1.76.43 1.76 2.92 0 3.35a1.72 1.72 0 0 0-1.07 2.57c.94 1.54-.83 3.31-2.37 2.37a1.72 1.72 0 0 0-2.57 1.07c-.43 1.76-2.92 1.76-3.35 0a1.72 1.72 0 0 0-2.57-1.07c-1.54.94-3.31-.83-2.37-2.37a1.72 1.72 0 0 0-1.07-2.57c-1.76-.43-1.76-2.92 0-3.35a1.72 1.72 0 0 0 1.07-2.57c-.94-1.54.83-3.31 2.37-2.37 1 .61 2.3.07 2.57-1.07z"/><circle cx="12" cy="12" r="3"/></svg>'
 };
+/* 이름 → 영문 이니셜 (승호 → SH, 김승호 → SH: 이름 두 글자 기준, 영문 이름은 단어 첫 글자) */
+function nameInitials(name){
+  const n=String(name||'').trim(); if(!n) return '';
+  if(/^[A-Za-z]/.test(n)) return n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const CHO=['G','K','N','D','T','R','M','B','P','S','S','','J','J','C','K','T','P','H'];
+  const JUNG=['A','A','Y','Y','E','E','Y','Y','O','W','W','O','Y','U','W','W','W','Y','E','U','I'];
+  const syl=[...n].filter(c=>c>='가'&&c<='힣');
+  const pick=(syl.length>=3?syl.slice(-2):syl.slice(0,2));
+  return pick.map(c=>{ const k=c.charCodeAt(0)-0xAC00, ci=Math.floor(k/588), ji=Math.floor((k%588)/28); return CHO[ci]||JUNG[ji]; }).join('') || n.slice(0,2).toUpperCase();
+}
+function myName(){ return (GAUTH.token&&GAUTH.member) || DB.settings.me || ''; }
+function avatarHtml(cls=''){ const ini=nameInitials(myName()); return ini?`<span class="avatar ${cls}" aria-hidden="true">${esc(ini)}</span>`:ICON.user; }
 function sideNav(){
   const item=(attr,label,icon,on,meta='',neon=false)=>`<button class="snav__i" ${attr} aria-current="${on}">${icon||''}<span class="snav__l">${esc(label)}</span>${meta?`<span class="snav__m ${neon?'snav__m--n':''}">${esc(meta)}</span>`:''}</button>`;
   return `<aside class="snav" aria-label="메뉴">
@@ -3690,7 +3706,7 @@ function sideNav(){
       </div>`;
     })()}
     <div class="snav__ft">
-      ${item('data-act="me"', GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택'), ICON.user, false)}
+      ${item('data-act="me"', GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택'), avatarHtml(), false)}
       ${item('data-brand="__set"','설정',ICON.gear,UI.brand==='__set')}
     </div>
   </aside>`;
@@ -4215,7 +4231,7 @@ function mDrawer(tab){
         <div class="mdr__sub">${list.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>
       </div>
       <div class="mdr__ft">
-        <button class="mdr__i" data-act="me">${ICON.user}<span class="mdr__l">${esc(acct)}</span></button>
+        <button class="mdr__i mdr__me" data-act="me">${avatarHtml('avatar--m')}<span class="mdr__l">${esc(acct)}</span></button>
         ${item('set','설정',ICON.gear)}
       </div>
     </nav>
@@ -4241,7 +4257,7 @@ function renderMobile(){
     <header class="mtop">
       <div class="mtop__l"><button class="mburger" data-mmenu aria-label="메뉴 열기" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
       <b class="mtop__t">${esc(title)}</b>
-      <div class="mtop__r">${shared?'':`<button class="mtop__me ${me?'has-name':''}" data-act="me" aria-label="내 이름">${me?esc(me.slice(-2)):MI_ME}</button>`}</div>
+      <div class="mtop__r"></div>
     </header>
     <main id="view" class="mmain">${body}</main>
     ${fab}
