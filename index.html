@@ -6238,7 +6238,7 @@ const igUrl=h=>h?'https://www.instagram.com/'+encodeURIComponent(String(h).repla
 const igLink=(h,cls)=>h?`<a class="${cls||'pd-handle'}" href="${esc(igUrl(h))}" target="_blank" rel="noopener">${esc(h)}</a>`:'—';
 const infOK=()=>!SHARE_KEY&&!EMBED;
 function influencerView(){
-  const b=brandOf(UI.brand); const s=lsState(); const seg=['collab','people','perf'].includes(s.infSeg)?s.infSeg:'collab';
+  const b=brandOf(UI.brand); const s=lsState(); const seg=['collab','people','result'].includes(s.infSeg)?s.infSeg:'collab';
   const c=pxtGet('collabs'); const all=(c&&c.rows)||[]; const today=kstToday(); const ym=UI.ym||today.slice(0,7);
   const late=r=>!COL_DONE.includes(r.state)&&r.due_date&&r.due_date<today;
   /* 인플루언서 목록: 협업에 붙은 인플루언서를 핸들로 묶음 */
@@ -6297,7 +6297,7 @@ function influencerView(){
       <tbody>${data.map(([k,x])=>`<tr><td class="m-item"><b>${isH&&k!=='—'?igLink(k):esc(k)}</b></td><td class="r m-n" data-l="건수">${x.n}</td><td class="r m-n" data-l="업로드">${x.up}<span class="pd-pct">${x.n?Math.round(x.up/x.n*100)+'%':''}</span></td><td class="r m-n" data-l="미이행">${x.miss}</td><td class="r m-n" data-l="제공 수량">${won(x.qty)}</td><td class="r m-n" data-l="제공비용">${won(x.cost)}</td><td class="r m-n" data-l="판매액">${won(x.sales)}</td><td class="r m-n" data-l="정산액">${won(x.settle)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
     body=msg||(!all.length?'<div class="pv-empty pd-msg">협업 기록이 없습니다</div>':`<div class="pd-body">${tbl('유형별',by(r=>r.type))}${tbl('인플루언서별',by(r=>r.handle),true)}</div>`);
   }
-  const segHtml=[['collab','협업',all.length],['people','인플루언서',people.length],['perf','성과','']].map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-infseg="${k}">${l}${n!==''?`<i>${n}</i>`:''}</button>`).join('');
+  const segHtml=[['collab','협업',all.length],['people','인플루언서',people.length],['result','성과','']].map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-infseg="${k}">${l}${n!==''?`<i>${n}</i>`:''}</button>`).join('');
   return `<section class="pv">
     <header class="pv-hd">
       <div><h2>인플루언서</h2><p>${esc(b.name)} 시딩 · 마켓 협업 · 어필리에이트 · 공구</p></div>
