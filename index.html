@@ -3709,7 +3709,6 @@ function topbar(){
         <h1 class="brandtitle">${esc(b.name)}${b.ko?`<span class="brandko">${esc(b.ko)}</span>`:''}</h1>
       </div>
       <div class="spacer"></div>
-      ${SHARE_KEY?'':`<button class="btn btn--sm sharebtn" data-act="share" title="이 브랜드만 보는 공유 링크 복사">${ICON.share}공유</button>`}
       ${monthNav()}
     </div>
     <div class="tabrow">
@@ -4180,7 +4179,7 @@ function renderMobile(){
     <header class="mtop">
       <div class="mtop__l">${detail&&!shared?`<button class="mback" data-mback aria-label="브랜드 목록">${MI.back}</button>`:`<img class="mtop__logo" src="${LOGO_SRC}" alt="DDL">`}</div>
       <b class="mtop__t">${esc(title)}</b>
-      <div class="mtop__r">${detail&&!shared?`<button class="mico" data-act="share" aria-label="공유 링크 복사">${ICON.share}</button>`:''}${shared?'':`<button class="mtop__me ${me?'has-name':''}" data-act="me" aria-label="내 이름">${me?esc(me.slice(-2)):MI_ME}</button>`}</div>
+      <div class="mtop__r">${shared?'':`<button class="mtop__me ${me?'has-name':''}" data-act="me" aria-label="내 이름">${me?esc(me.slice(-2)):MI_ME}</button>`}</div>
     </header>
     <main id="view" class="mmain">${body}</main>
     ${fab}
