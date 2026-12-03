@@ -13,7 +13,7 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { realtimeToken, requireConfig, authHeaders } from '../lib/supabase.js';
+import { realtimeToken, requireConfig, authHeaders, restAll } from '../lib/supabase.js';
 import {
   TABLES, archiveRow, createRow, findRow, listRows, tableKey, updateRow, uploadFile,
 } from '../lib/pages.js';
@@ -149,6 +149,19 @@ export default async function handler(req, res) {
         deleted[key] = (who.scope ? scopeRows(who, key, gone) : gone).map((p) => p.id);
       }));
       return reply(req, res, 200, { now: nextSince, upserts, deleted, ...(Object.keys(errors).length ? { errors } : {}) });
+    }
+
+    if (action === 'inbound') {
+      /* 제품 > 입고 일정: EK INT가 보낸 발주 품목 (팀원만, 읽기 전용). brand = 화면의 브랜드 이름 */
+      const key = inboundBrandKey(body.brand);
+      if (!key) return reply(req, res, 200, { results: [], brand: null });
+      let rows;
+      try {
+        rows = await restAll('ek_inbound', { brand: 'eq.' + key, order: 'expected_date.asc.nullslast,order_no.asc,line_no.asc' });
+      } catch (e) {
+        return res.status(200).json({ results: [], brand: key, error: '입고 일정 표를 읽지 못했습니다: ' + (e.message || e) });
+      }
+      return reply(req, res, 200, { results: rows, brand: key });
     }
 
     if (action === 'upload') {
@@ -294,6 +307,13 @@ function sameSecret(a, b) {
   return timingSafeEqual(h(a), h(b));
 }
 const normName = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[\s\-_.()（）]/g, '');
+/* 화면 브랜드 이름 → EK가 보내는 브랜드 키 (DDL ek_read.brand_key 와 같은 규칙) */
+export function inboundBrandKey(name) {
+  const n = normName(name);
+  if (['vivicate', 'bbkt', '비비케이트'].includes(n)) return 'BBKT';
+  if (['ruhel', '루엘'].includes(n)) return '루엘';
+  return null;
+}
 const titleOf = (p) => (p?.title || []).map((t) => t.plain_text).join('');
 function pick(obj, keys) {
   const o = {};

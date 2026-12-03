@@ -2389,6 +2389,11 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pv-total.is-bad b{color:var(--pv-bad)} #view .pv-total.is-bad em{background:#FDECEA;color:var(--pv-bad)}
 #view .pv-hint{margin-top:10px;padding:9px 11px;border-radius:8px;background:#F8F8FB;font-size:12px;color:var(--pv-ink2)}
 #view .pv-empty{padding:28px 6px;text-align:center;font-size:12.5px;color:var(--pv-mut)}
+#view .pv-subtab{align-self:center;margin-right:auto}
+#view .pv-t.pv-t--inb{min-width:980px}
+#view .pv-t--inb tbody tr{cursor:default}
+#view .pv-t--inb .pv-bad{color:var(--pv-bad)}
+#view .pv-kpi b small{font-size:12px;font-weight:550;color:var(--pv-mut);margin-left:4px}
 /* 목록 */
 #view .pv-list__hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--pv-line2)}
 #view .pv-seg{display:inline-flex;padding:3px;border-radius:10px;background:#F3F4F8;gap:2px}
@@ -5893,7 +5898,12 @@ function lsSeg(bid,s){
   return `<button class="${!s.kind?'is-on':''}" data-lskind="">전체<i>${base.length}</i></button>`
     +kinds.map(k=>`<button class="${s.kind===k?'is-on':''}" data-lskind="${esc(k)}">${esc(k)}<i>${n(k)}</i></button>`).join('');
 }
+/* 제품 > 하위 탭 (라인시트 · 입고 일정). 입고 일정은 팀원 로그인에서만 (공유·임베드 링크에는 없음) */
+const pvSubOK=()=>!SHARE_KEY&&!EMBED;
+const pvSub=()=>pvSubOK()&&lsState().sub==='inbound'?'inbound':'ls';
+const pvSubSeg=()=>pvSubOK()?`<div class="pv-seg pv-subtab" id="pv_sub"><button class="${pvSub()==='ls'?'is-on':''}" data-pvsub="ls">라인시트</button><button class="${pvSub()==='inbound'?'is-on':''}" data-pvsub="inbound">입고 일정</button></div>`:'';
 function productsView(){
+  if(pvSub()==='inbound') return inboundView();
   const b=brandOf(UI.brand); const all=productsOf(b.id); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id);
   const cnt=k=>all.filter(p=>(p.kind||'기타')===k).length; const kinds=lsKinds(b.id,s.app);
   const years=[...new Set(all.map(p=>lsQ(p).y).filter(Boolean))].sort();
@@ -5904,6 +5914,7 @@ function productsView(){
   return `<section class="pv">
     <header class="pv-hd">
       <div><h2>제품</h2><p>${esc(b.name)} 라인시트 · 전체 ${all.length}개</p></div>
+      ${pvSubSeg()}
       <div class="pv-actions">
         <button class="pv-btn" data-act="ls-csv">${LS_ICO.down}엑셀 출력</button>
         <button class="pv-btn pv-btn--pri" data-act="prod-new">${LS_ICO.plus}제품 추가</button>
@@ -5949,6 +5960,86 @@ function productsView(){
     </div>
   </section>`;
 }
+/* ── 제품 > 입고 일정: EK INT 발주 품목 (EK에서 10분마다 보내옴, 여기서는 읽기만) ── */
+const INB={};   /* 브랜드 이름 → {at, rows, err, loading} */
+const INB_ST={'의뢰':'의뢰','제작중':'제작중','부분출고':'부분입고','확정':'완료','취소보류':'취소보류'};
+const inbDone=r=>r.status==='확정'||r.status==='취소보류';
+async function inboundLoad(name, force){
+  const c=INB[name]||(INB[name]={at:0,rows:[],err:'',loading:false});
+  if(c.loading||(!force&&c.at&&Date.now()-c.at<60_000)) return;
+  c.loading=true;
+  try{ const j=await api({action:'inbound',brand:name}); c.rows=j.results||[]; c.err=j.error||''; c.brandKey=j.brand; }
+  catch(e){ c.err=e.message||String(e); }
+  c.loading=false; c.at=Date.now();
+  if(UI.tab==='products'&&pvSub()==='inbound'&&brandOf(UI.brand).name===name) render();
+}
+function inboundView(){
+  const b=brandOf(UI.brand); const s=lsState(); const f=s.inbF||'open';
+  const c=INB[b.name]; if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>inboundLoad(b.name),0);
+  const all=(c&&c.rows)||[];
+  const q=String(s.inbQ||'').trim().toLowerCase();
+  const rows=all.filter(r=>(f==='all'||(f==='open'?!inbDone(r):inbDone(r)))
+    &&(!q||[r.item_name,r.item_code,r.order_no,r.ddl_product_name].some(v=>String(v||'').toLowerCase().includes(q))))
+    .sort((x,y)=>(x.expected_date||'9999').localeCompare(y.expected_date||'9999')||String(x.order_no||'').localeCompare(String(y.order_no||''))||(x.line_no||0)-(y.line_no||0));
+  if(f==='done') rows.reverse();
+  const nOpen=all.filter(r=>!inbDone(r)).length, nDone=all.length-nOpen;
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  const open=all.filter(r=>!inbDone(r));
+  const next=open.map(r=>r.expected_date).filter(d=>d&&d>=today).sort()[0];
+  const late=open.filter(r=>r.expected_date&&r.expected_date<today).length;
+  const qty=rows.reduce((a,r)=>a+Number(r.qty||0),0);
+  const orders=new Set(rows.map(r=>r.order_no)).size;
+  const K=(k,v)=>`<div class="pv-kpi"><span>${k}</span><b>${v}</b></div>`;
+  const md=d=>d?String(d).slice(5).replace('-','.'):'';
+  const dday=d=>{ if(!d) return ''; const n=Math.round((Date.parse(d)-Date.parse(today))/864e5); return n===0?'오늘':n>0?`D-${n}`:`${-n}일 지남`; };
+  const stPill=r=>{ const t=INB_ST[r.status]||r.status||'—'; const cls=r.status==='확정'?'pv-pill--ok':r.status==='취소보류'?'pv-pill--bad':r.status==='의뢰'?'':'pv-pill--warn'; return `<span class="pv-pill ${cls}">${esc(t)}</span>`; };
+  const body=c&&c.loading&&!c.at?`<tr><td colspan="9"><div class="pv-empty">불러오는 중…</div></td></tr>`
+    : c&&c.err?`<tr><td colspan="9"><div class="pv-empty">${esc(c.err)}</div></td></tr>`
+    : c&&c.at&&!c.brandKey?`<tr><td colspan="9"><div class="pv-empty">${esc(b.name)}은(는) EK INT와 연결된 브랜드가 아닙니다 (BBKT·루엘만)</div></td></tr>`
+    : !rows.length?`<tr><td colspan="9"><div class="pv-empty">${all.length?'조건에 맞는 입고 일정이 없습니다':'아직 EK INT에서 받은 입고 일정이 없습니다'}</div></td></tr>`
+    : rows.map(r=>{ const lateCls=!inbDone(r)&&r.expected_date&&r.expected_date<today?' pv-bad':'';
+      return `<tr>
+      <td class="pv-date"><b class="${lateCls}">${esc(r.expected_date||'미정')}</b>${r.expected_date&&!inbDone(r)?`<span class="pv-sub${lateCls}">${dday(r.expected_date)}</span>`:''}</td>
+      <td class="pv-code">${esc(r.order_no||'—')}<span class="pv-sub">발주 ${esc(md(r.order_date)||'—')}</span></td>
+      <td>${stPill(r)}</td>
+      <td><div class="pv-item">${r.image_url?`<img src="${esc(r.image_url)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}
+        <div><b>${esc(r.item_name||'—')}</b>${r.material||r.plating?`<span class="pv-sub">${esc([r.material,r.plating].filter(Boolean).join(' · '))}</span>`:''}</div></div></td>
+      <td class="pv-code">${esc(r.item_code||'—')}</td>
+      <td class="r"><b>${r.qty!=null?won(r.qty):'—'}</b>${r.qty_text&&String(r.qty_text)!==String(r.qty)?`<span class="pv-sub">${esc(r.qty_text)}</span>`:''}</td>
+      <td class="r">${r.ddl_page_id?won(r.ddl_stock):'<span class="pv-sub" style="margin:0">제품 연결 안 됨</span>'}</td>
+      <td class="pv-date">${esc(r.factory_ship_date||'—')}</td>
+      <td class="pv-date">${esc(r.completed_at?String(r.completed_at).slice(0,10):'—')}</td>
+    </tr>`; }).join('');
+  const syncAt=all.reduce((m,r)=>r.synced_at>m?r.synced_at:m,'');
+  return `<section class="pv">
+    <header class="pv-hd">
+      <div><h2>제품</h2><p>${esc(b.name)} 입고 일정 · EK INT 발주 기준${syncAt?` · ${esc(new Date(syncAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))} 받음`:''}</p></div>
+      ${pvSubSeg()}
+      <div class="pv-actions"><button class="pv-btn" data-act="inb-reload">${c&&c.loading?'불러오는 중…':'새로고침'}</button></div>
+    </header>
+    <div class="pv-card pv-list">
+      <div class="pv-list__hd">
+        <div class="pv-seg" id="inb_seg">
+          <button class="${f==='open'?'is-on':''}" data-inbf="open">입고 예정<i>${nOpen}</i></button>
+          <button class="${f==='done'?'is-on':''}" data-inbf="done">완료<i>${nDone}</i></button>
+          <button class="${f==='all'?'is-on':''}" data-inbf="all">전체<i>${all.length}</i></button>
+        </div>
+        <label class="pv-search">${LS_ICO.search}<input type="search" id="inb_q" placeholder="품목명·품목코드·발주번호 검색" value="${esc(s.inbQ||'')}"></label>
+      </div>
+      <div class="pv-kpis">${K('발주',orders+'건')+K('품목 줄',rows.length+'개')+K('수량 합계',won(qty))+K('다음 입고 예정',next?`${md(next)} <small>${dday(next)}</small>`:'—')+K('예정일 지남',late+'줄')}</div>
+      <div class="pv-tw"><table class="pv-t pv-t--inb">
+        <thead><tr><th>입고 예정일</th><th>발주번호</th><th>상태</th><th>품목</th><th>품목코드</th><th class="r">수량</th><th class="r">현재고</th><th>공장 출고일</th><th>완료일</th></tr></thead>
+        <tbody>${body}</tbody></table></div>
+    </div>
+  </section>`;
+}
+function inboundBind(){
+  const s=lsState();
+  document.querySelectorAll('[data-pvsub]').forEach(el=>el.onclick=()=>{ s.sub=el.dataset.pvsub; saveUI(); render(); });
+  document.querySelectorAll('[data-inbf]').forEach(el=>el.onclick=()=>{ s.inbF=el.dataset.inbf; saveUI(); render(); });
+  const q=document.getElementById('inb_q');
+  if(q) q.addEventListener('input',e=>{ s.inbQ=e.target.value; clearTimeout(inboundBind.t); inboundBind.t=setTimeout(()=>{ saveUI(); render(); const n=document.getElementById('inb_q'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); });
+}
 function lsRefresh(){
   const b=brandOf(UI.brand); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id); const B=lsBody(b.id,s);
   const tb=document.getElementById('ls_body'), sm=document.getElementById('ls_sum'), bk=document.getElementById('ls_break');
@@ -5964,6 +6055,7 @@ function lsSegBind(){ const s=lsState();
   document.querySelectorAll('[data-lsse]').forEach(el=>el.onclick=()=>{ s.se=el.dataset.lsse; saveUI(); render(); }); }
 function lsBind(){
   if(!document.querySelector('.pv')) return;
+  inboundBind();
   const s=lsState(); const $id=id=>document.getElementById(id);
   const on=(id,ev,fn)=>{ const el=$id(id); if(el) el.addEventListener(ev,fn); };
   on('ls_q','input',e=>{ s.q=e.target.value; lsRefresh(); });
@@ -7168,6 +7260,7 @@ function act(a){
   if(a==='task-new') return taskModal(null);
   if(a==='prod-new') return prodModal(null);
   if(a==='ls-csv') return lsCsv();
+  if(a==='inb-reload') return inboundLoad(brandOf(UI.brand).name,true);
   if(a==='plan-new') return planModal(null);
   if(a==='ref-new') return refModal(null);
   if(a==='ref-bulk') return bulkRefModal();

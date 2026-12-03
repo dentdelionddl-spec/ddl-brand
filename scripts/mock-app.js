@@ -65,7 +65,15 @@ export const SAMPLE_REFUNDS = [
   { date: '2026-11-24', order: '#1092', retName: '#1092-R1', type: '반품', amount: 254100, state: '예정', why: '부분 반품' },
 ];
 
-export function startMockApp({ port = 0, refunds = SAMPLE_REFUNDS, daily = SAMPLE_DAILY } = {}) {
+/* 제품 > 입고 일정 (EK INT가 보내는 ek_inbound 뷰 모양) */
+export const SAMPLE_INBOUND = [
+  { id: 'i1', brand: 'BBKT', order_no: 'VV1127', order_date: '2026-11-27', status: '제작중', expected_date: '2026-12-10', factory_ship_date: '2026-12-10', line_no: 1, item_code: 'VVBS010601S', item_name: 'CIRCLE TENNIS BRACELET [SILVER]', qty: 50, qty_text: '50', material: '신주·브라스', plating: '실버', ddl_page_id: 'p1', ddl_stock: 37, synced_at: '2026-12-03T05:00:00Z' },
+  { id: 'i2', brand: 'BBKT', order_no: 'VV1127', order_date: '2026-11-27', status: '제작중', expected_date: '2026-12-10', line_no: 2, item_code: 'VVNEW0001G', item_name: 'NEW HOOP EARRING [GOLD]', qty: 30, qty_text: '30', ddl_page_id: null, ddl_stock: null, synced_at: '2026-12-03T05:00:00Z' },
+  { id: 'i3', brand: 'BBKT', order_no: 'VV1101', order_date: '2026-11-01', status: '의뢰', expected_date: '2026-11-20', line_no: 1, item_code: 'VVBS010201S', item_name: 'LUNELLE TENNIS BRACELET [SILVER]', qty: 40, ddl_page_id: 'p2', ddl_stock: 48, synced_at: '2026-12-03T05:00:00Z' },
+  { id: 'i4', brand: 'BBKT', order_no: 'VV1015', order_date: '2026-10-15', status: '확정', expected_date: '2026-11-05', completed_at: '2026-11-06T02:00:00Z', line_no: 1, item_code: 'VVBS010202G', item_name: 'LUNELLE TENNIS BRACELET [BEIGE GOLD]', qty: 20, ddl_page_id: 'p3', ddl_stock: 26, synced_at: '2026-12-03T05:00:00Z' },
+];
+
+export function startMockApp({ port = 0, refunds = SAMPLE_REFUNDS, daily = SAMPLE_DAILY, inbound = SAMPLE_INBOUND } = {}) {
   const state = { writes: [], log: [], refunds: refunds === 'missing' ? 'missing' : refunds.map(refundPage), daily: daily.map(dailyPage) };
   const html = () => fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').replace('<head>', '<head>' + STUB);
   const server = http.createServer((req, res) => {
@@ -88,6 +96,10 @@ export function startMockApp({ port = 0, refunds = SAMPLE_REFUNDS, daily = SAMPL
         if (k === 'refunds') return state.refunds;
         return [];
       };
+      if (body.action === 'inbound') {
+        const key = /vivicate|비비케이트/i.test(body.brand || '') ? 'BBKT' : null;
+        return send(200, { results: key ? inbound : [], brand: key });
+      }
       if (body.action === 'whoami') return send(200, { via: 'google', email: 'team@ddl.kr', member: '승호' });
       if (body.action === 'clock' || body.action === 'ping') return send(200, { ok: true, now: new Date().toISOString() });
       if (body.action === 'realtime') return send(200, { realtime: false });
