@@ -6225,7 +6225,7 @@ function devView(){
           <b>${esc(r.title||'제목 없음')}</b>
           <span class="${mat?'':'is-ph'}">${esc(mat||'소재')}</span>
           <span class="${r.memo?'':'is-ph'}">${esc(r.memo?String(r.memo).replace(/\s+/g,' '):'메모')}</span>
-          ${seg==='done'&&r.upload_date||r.sku?`<span class="pd-tile__meta">${esc([r.sku,seg==='done'&&r.upload_date?'업로드 '+md(r.upload_date):''].filter(Boolean).join(' · '))}</span>`:''}
+          ${seg==='done'&&r.upload_date||r.sku?`<span class="pd-tile__meta">${esc([r.sku,seg==='done'&&r.upload_date?'업로드 '+String(r.upload_date).slice(5,10).replace('-','.'):''].filter(Boolean).join(' · '))}</span>`:''}
         </span>
       </button>`; }).join('')}</div>`);
   return `<section class="pv">
