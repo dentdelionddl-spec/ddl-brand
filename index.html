@@ -2419,8 +2419,8 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px 18px 20px}
 #view .pd-tile{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--pv-line);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .12s,box-shadow .12s}
 #view .pd-tile:hover{border-color:#C9CDD8;box-shadow:0 4px 14px rgba(16,20,32,.07)}
-#view .pd-tile__img{position:relative;display:block;aspect-ratio:1/1;background:#F3F4F7}
-#view .pd-tile__img img{display:block;width:100%;height:100%;object-fit:cover}
+#view .pd-tile__img{position:relative;display:block;width:100%;height:0;padding-top:100%;overflow:hidden;background:#F3F4F7;flex:none}
+#view .pd-tile__img img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 #view .pd-tile__tag{position:absolute;left:8px;top:8px;font-style:normal;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(20,22,28,.72);color:#fff}
 #view .pd-tile__bd{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;min-width:0}
 #view .pd-tile__bd b{font-size:13.5px;font-weight:650;line-height:1.35;color:var(--pv-ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -2985,8 +2985,10 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-tile__bd{padding:10px 12px 12px;gap:4px}
   html body #view .pd-tile__bd b{font-size:13px}
   html body #view .pd-tile__bd>span{font-size:12px}
-  html body #view .pd-flow{overflow-x:auto;max-width:100%;scrollbar-width:none}
-  html body #view .pd-flow .pd-arrow{padding:0 1px}
+  html body #view .pd-flow{display:flex !important;width:100%;max-width:100%;box-sizing:border-box}
+  html body #view .pd-flow .pd-arrow{display:none}
+  html body #view .pd-flow button{flex:1 1 0;min-width:0;padding:0 4px !important;font-size:12px !important;text-align:center}
+  html body #view .pd-flow button i{margin-left:3px !important;font-size:11px !important}
   html body #view .pd-notes{padding:14px 16px}
 }
 @media (max-width:340px){html body #view .pv-t--inb tr{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
