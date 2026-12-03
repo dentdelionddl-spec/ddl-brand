@@ -3103,9 +3103,12 @@ html body #view .thrside>.thrref{flex:1}
 html body #view .thrfb{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 html body #view .thrfb__hd{display:flex;align-items:center;gap:6px;font-size:12px}
 html body #view .thrfb__hd em{font-style:normal;color:var(--mut)}
-html body #view .thrfb__in{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;line-height:1.5;background:#FAFBFC;color:var(--ink)}
+html body #view .thrfb__in{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:inherit !important;font-size:13px !important;font-weight:400 !important;letter-spacing:normal !important;line-height:1.65 !important;background:#FAFBFC;color:var(--ink)}
+html body #view .thrfb__in::placeholder{font-family:inherit;font-size:13px;font-weight:400;color:var(--mut);opacity:1}
+html body #view .thrfb__save{margin-left:auto;font-family:inherit;font-size:12px;font-weight:600;line-height:1;padding:5px 12px;border-radius:999px;border:1px solid #14161C;background:#14161C;color:#fff;cursor:pointer}
+html body #view .thrfb__save:disabled{background:#fff;color:var(--mut);border-color:var(--line);cursor:default}
 html body #view .thrfb__in:focus{outline:none;border-color:#14161C;background:#fff}
-html body #view .thrfb__t{font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
 </style>
 </head>
@@ -5217,7 +5220,7 @@ function thrFbPanel(it){
   const ro=!!(EMBED&&EMBED.ro) || viewOnly();
   const fb=String(it.fb||'');
   if(ro) return fb?`<div class="thrfb"><div class="thrfb__hd"><b>피드백</b></div><div class="thrfb__t">${esc(fb)}</div></div>`:'';
-  return `<div class="thrfb"><div class="thrfb__hd"><b>피드백</b>${fb?'':'<em>없음</em>'}</div>
+  return `<div class="thrfb"><div class="thrfb__hd"><b>피드백</b>${fb?'':'<em>없음</em>'}<button type="button" class="thrfb__save" data-thrfb-save="${it.id}" disabled>저장</button></div>
     <textarea class="thrfb__in" rows="3" data-thrfb="${it.id}" placeholder="이 글에 대한 피드백을 적어 주세요">${esc(fb)}</textarea></div>`;
 }
 async function addThrRefs(planId, files){
@@ -7572,14 +7575,21 @@ function bind(){
     el.addEventListener('drop',e=>{ e.preventDefault(); el.classList.remove('is-over'); addThrRefs(id,e.dataTransfer?.files||[]); });
     el.addEventListener('click',e=>{ if(!e.target.closest('a,button,label,input')) el.focus(); });
   });
-  document.querySelectorAll('[data-thrfb]').forEach(el=>el.onchange=()=>{
+  const saveFb=el=>{
     const p=DB.plans.find(x=>x.id===el.dataset.thrfb); if(!p) return;
-    const v=el.value.trim(); if(v===String(p.fb||'')) return;
-    p.fb=v; p.dirty=true; save();
-    const em=el.parentElement.querySelector('.thrfb__hd em'); if(em) em.remove();
-    if(!v){ const hd=el.parentElement.querySelector('.thrfb__hd'); if(hd&&!hd.querySelector('em')) hd.insertAdjacentHTML('beforeend','<em>없음</em>'); }
+    const v=el.value.trim(); const btn=el.parentElement.querySelector('[data-thrfb-save]');
+    if(v===String(p.fb||'')){ if(btn) btn.disabled=true; return; }
+    p.fb=v; p.dirty=true; save(); if(btn) btn.disabled=true;
+    const hd=el.parentElement.querySelector('.thrfb__hd'); const em=hd&&hd.querySelector('em');
+    if(v){ if(em) em.remove(); } else if(hd&&!em) hd.querySelector('b').insertAdjacentHTML('afterend','<em>없음</em>');
     toast('피드백 저장됨',1600);
+  };
+  document.querySelectorAll('[data-thrfb]').forEach(el=>{
+    el.oninput=()=>{ const p=DB.plans.find(x=>x.id===el.dataset.thrfb); const btn=el.parentElement.querySelector('[data-thrfb-save]'); if(btn) btn.disabled = !p || el.value.trim()===String(p.fb||''); };
+    el.onchange=()=>saveFb(el);
+    el.onkeydown=e=>{ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); saveFb(el); } };
   });
+  document.querySelectorAll('[data-thrfb-save]').forEach(b=>b.onclick=()=>{ const el=b.closest('.thrfb')?.querySelector('[data-thrfb]'); if(el) saveFb(el); });
   document.querySelectorAll('[data-thrref-file]').forEach(el=>el.onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; addThrRefs(el.dataset.thrrefFile,fs); });
   document.querySelectorAll('[data-thrref-del]').forEach(el=>el.onclick=e=>{
     e.stopPropagation();
