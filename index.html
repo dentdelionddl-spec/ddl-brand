@@ -3192,12 +3192,31 @@ html:root body .calx .cell .ev.dnd-slot > *{visibility:hidden}
 .dzw--empty{display:none}
 body.is-dnd .dzw--empty{display:block}
 .dzw__hint{margin:4px 0 12px;padding:22px 12px;border:1.5px dashed #C9CDD4;border-radius:14px;text-align:center;font-size:12.5px;color:var(--mut);word-break:keep-all}
+html:root body [data-actcard].dnd-over{background:#F4F7FE !important;box-shadow:0 0 0 2px #A9BCEE !important}
+[data-actcard] .trw[data-edit-task]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html:root body .dzw.dnd-over,html:root body .thr.dnd-over{background:#EEF2FD !important;box-shadow:0 0 0 2px #A9BCEE !important}
 html:root body #app [data-refcat].dnd-over,html:root body #app #view [data-refcat].dnd-over{background:#14161C !important;color:#fff !important;border-color:#14161C !important;box-shadow:none !important}
 section[data-plan],section[data-cid],.post[data-edit-plan],#refgrid > .card[data-ref]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html:root body .cell.dnd-over{background:#EEF2FD !important;box-shadow:inset 0 0 0 1.5px #A9BCEE}
 html:root body .mday.dnd-over{background:var(--ink) !important;color:#fff !important;border-radius:12px}
 html:root body .mday.dnd-over .n,html:root body .mday.dnd-over .w{color:#fff !important}
+
+/* ===== 이미지 크게 보기 팝업 ===== */
+.lb{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:rgba(14,15,18,.84);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity .18s;padding:calc(56px + env(safe-area-inset-top)) 16px calc(56px + env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+.lb.is-on{opacity:1}
+.lb__stage{width:100%;height:100%;display:grid;place-items:center;min-height:0}
+.lb__img{max-width:min(1100px,100%);max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 30px 70px -30px rgba(0,0,0,.6);background:#1C1E22;opacity:0;transform:scale(.97);transition:opacity .18s,transform .22s cubic-bezier(.2,.8,.2,1);-webkit-user-drag:none}
+.lb__img.is-in{opacity:1;transform:none}
+.lb__x,.lb__nav{position:absolute;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;padding:0;transition:background .12s}
+.lb__x:hover,.lb__nav:hover{background:rgba(255,255,255,.22)}
+.lb__x svg,.lb__nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.lb__x{top:calc(12px + env(safe-area-inset-top));right:12px}
+.lb__nav{top:50%;margin-top:-22px}
+.lb__nav--p{left:12px}.lb__nav--n{right:12px}
+.lb__n{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:600 12.5px var(--sans);font-variant-numeric:tabular-nums}
+@media(max-width:760px){.lb__nav{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));margin-top:0}.lb__nav--p{left:16px}.lb__nav--n{right:16px}.lb__n{bottom:calc(19px + env(safe-area-inset-bottom))}}
+html.lb-open,html.lb-open body{overflow:hidden}
+.ugal a,.thrgal a,.thrref__g a{cursor:zoom-in}
 </style>
 </head>
 <body>
@@ -4583,7 +4602,7 @@ function actionCard(a,b){
   const tasks=(a.taskIds||[]).map(taskById).filter(Boolean)
     .sort((x,y)=>(x.due||'9999').localeCompare(y.due||'9999'));
   const missing=(a.taskIds||[]).length - tasks.length;
-  return `<section class="card" style="margin-bottom:12px">
+  return `<section class="card" data-actcard="${a.id}" style="margin-bottom:12px">
     <div class="card__hd">
       <h3>${esc(a.title)}</h3>
       <span class="mono" style="font-size:12px;color:var(--mut)">${pr.byTask?`업무 ${pr.cur}/${pr.goal}`:`${won(pr.cur)} / ${won(pr.goal)}${a.unit?' '+esc(a.unit):''}`}</span>
@@ -7068,6 +7087,66 @@ dndUse('ref',{ item:'#refgrid > .card[data-ref]', target:'[data-refcat]', shrink
   skip:'button,iframe', enabled:()=>!refMode, targetOk:t=>t.dataset.refcat!==(UI.refCat||'릴스'),
   drop:({item,target})=>{ const r=(DB.refs||[]).find(x=>x.id===item.dataset.ref); if(!r) return;
     r.cat=target.dataset.refcat; r.dirty=true; save(); render(); toast(`${r.cat}(으)로 옮겼어요`); } });
+
+/* KPI > 액션플랜: 붙어 있는 업무를 다른 액션플랜 카드에 놓으면 그 액션플랜으로 옮겨 붙음 */
+dndUse('action',{ item:'[data-actcard] .trw[data-edit-task]', list:'[data-actcard]', listTarget:true, sortable:()=>false,
+  targetOk:(z,item)=>z!==item.closest('[data-actcard]'),
+  drop:({item,target})=>{ const id=item.dataset.editTask, from=(DB.actions||[]).find(x=>x.id===item.closest('[data-actcard]')?.dataset.actcard), to=(DB.actions||[]).find(x=>x.id===target.dataset.actcard); if(!to) return;
+    if(from){ from.taskIds=(from.taskIds||[]).filter(x=>x!==id); from.dirty=true; }
+    if(!(to.taskIds||[]).includes(id)){ to.taskIds=[...(to.taskIds||[]), id]; to.dirty=true; }
+    save(); render(); toast(`‘${to.title||'액션플랜'}’ 쪽으로 옮겼어요`); } });
+
+/* =========================================================
+   이미지 크게 보기 — 새 창 대신 화면 위 팝업
+   · 같은 묶음 사진은 좌우 화살표·키보드 ←→·옆으로 밀기로 넘김
+   · 바깥 누르기·× ·Esc 로 닫기
+   ========================================================= */
+let __lb=null;
+function lbOpen(urls,idx){
+  lbClose(true);
+  const el=document.createElement('div'); el.className='lb'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','이미지 보기');
+  const multi=urls.length>1;
+  el.innerHTML=`<div class="lb__stage"><img class="lb__img" alt=""></div>
+    <button class="lb__x" type="button" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    ${multi?`<button class="lb__nav lb__nav--p" type="button" aria-label="이전 사진"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="lb__nav lb__nav--n" type="button" aria-label="다음 사진"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="lb__n"></div>`:''}`;
+  document.body.appendChild(el);
+  const img=el.querySelector('.lb__img'), n=el.querySelector('.lb__n');
+  __lb={el,urls,i:idx};
+  const show=i=>{ __lb.i=(i+urls.length)%urls.length; img.classList.remove('is-in'); img.onload=()=>requestAnimationFrame(()=>img.classList.add('is-in')); img.src=urls[__lb.i]; if(img.complete) requestAnimationFrame(()=>img.classList.add('is-in')); if(n) n.textContent=`${__lb.i+1} / ${urls.length}`; };
+  __lb.show=show; show(idx);
+  el.addEventListener('click',e=>{ if(e.target.closest('.lb__nav--p')) return show(__lb.i-1); if(e.target.closest('.lb__nav--n')) return show(__lb.i+1); if(e.target===img) return; lbClose(); });
+  let x0=null,y0=0;
+  el.addEventListener('touchstart',e=>{ if(e.touches.length===1){ x0=e.touches[0].clientX; y0=e.touches[0].clientY; } },{passive:true});
+  el.addEventListener('touchend',e=>{ if(x0==null) return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=t.clientY-y0; x0=null;
+    if(multi && Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.3) show(__lb.i+(dx<0?1:-1)); else if(dy>90 && Math.abs(dy)>Math.abs(dx)*1.5) lbClose(); },{passive:true});
+  document.documentElement.classList.add('lb-open');
+  requestAnimationFrame(()=>el.classList.add('is-on'));
+}
+function lbClose(now){ const d=__lb; if(!d) return; __lb=null; document.documentElement.classList.remove('lb-open');
+  if(now) return d.el.remove(); d.el.classList.remove('is-on'); setTimeout(()=>d.el.remove(),180); }
+if(!window.__lbInit){ window.__lbInit=1;
+  /* 새 창으로 열리던 사진 링크(사진을 감싼 링크)와 표 안 작은 사진을 팝업으로. 제품 탭은 제외 */
+  const isImgUrl=u=>/\.(png|jpe?g|gif|webp|avif|heic|bmp)(\?|#|$)/i.test(u||'');
+  document.addEventListener('click',e=>{
+    if(e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    const img=e.target.closest&&(e.target.closest('img')||e.target.closest('a[href]')?.querySelector(':scope > img')); if(!img || img.closest('.lb')) return;
+    if(img.closest('.pv, .pd-detail, .snav, .mtop, .sharewait, .blogo')) return;
+    const a=img.closest('a[href]');
+    let full='';
+    if(a){ if(a.href===img.currentSrc || a.href===img.src || isImgUrl(a.href)) full=a.href; else return; }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+    const box=a.parentElement && a.parentElement.closest('.ugal, .thrgal, .thrref__g, .refgrid') || a.parentElement;
+    const links=[...box.querySelectorAll('a[href] > img')].map(x=>x.parentElement).filter(x=>x.href===x.firstElementChild.src||isImgUrl(x.href));
+    const urls=links.map(x=>x.href); const i=Math.max(0,links.indexOf(a));
+    lbOpen(urls.length?urls:[full], urls.length?i:0);
+  },true);
+  document.addEventListener('keydown',e=>{ if(!__lb) return;
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); lbClose(); }
+    else if(e.key==='ArrowLeft') __lb.show(__lb.i-1); else if(e.key==='ArrowRight') __lb.show(__lb.i+1); },true);
+}
 
 /* 화면은 이미 바뀐 상태 — 다시 그리지 않고 저장·노션 반영만 (헤더 깜빡임 방지) */
 function quietSave(){ window.__quietPush=true; save(); }
