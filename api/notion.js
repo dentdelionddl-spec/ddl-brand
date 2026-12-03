@@ -164,6 +164,21 @@ export default async function handler(req, res) {
       return reply(req, res, 200, { results: rows, brand: key });
     }
 
+    if (action === 'productdev' || action === 'collabs') {
+      /* 제품 > 개발 · 시딩: 다른 도구가 채우는 notion.product_dev / collaborations (팀원만, 읽기 전용). brand = 화면의 브랜드 이름 */
+      const view = action === 'productdev' ? 'product_dev_read' : 'collaborations_read';
+      const want = normName(body.brand);
+      let rows;
+      try {
+        rows = await restAll(view, {});
+      } catch (e) {
+        const msg = String(e.message || e);
+        const missing = /PGRST205|42P01|Could not find the table|does not exist/i.test(msg);
+        return res.status(200).json({ results: [], missing, error: missing ? '' : '표를 읽지 못했습니다: ' + msg });
+      }
+      return reply(req, res, 200, { results: rows.filter((r) => want && normName(r.brand) === want) });
+    }
+
     if (action === 'upload') {
       const { filename, content_type, data } = body;
       if (!data) return res.status(400).json({ message: '파일 데이터가 없습니다' });
