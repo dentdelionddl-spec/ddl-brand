@@ -6230,7 +6230,9 @@ function devDetail(id){
 }
 
 /* 인플루언서 (ek-admin 브랜드커머스와 같은 구성): 협업 · 인플루언서 · 성과. 실명·연락처·주소·송장번호는 읽지 않음 */
-const COLLAB_TYPES=['시딩','마켓 협업','어필리에이트','유료 광고'];
+/* 화면 구분: 데이터의 '시딩'은 무가시딩, '공구'는 마켓 협업으로 묶어 보여 줌 */
+const COLLAB_TYPES=['어필리에이트','마켓 협업','유료 광고','무가시딩','광고 소재 시딩'];
+const colType=r=>{ const t=String((r&&r.type)||'').trim(); return t==='시딩'?'무가시딩':t==='공구'?'마켓 협업':t.replace(/^광고\s*소재\s*시딩$/,'광고 소재 시딩'); };
 const COLLAB_STATES=['후보','제안','진행중','제품발송','업로드대기','업로드완료','정산','종료','미이행'];
 const COL_DONE=['업로드완료','정산','종료','미이행'];
 const colTone=t=>['업로드완료','정산','종료'].includes(t)?'pv-pill--ok':t==='미이행'?'pv-pill--bad':t==='후보'||t==='제안'?'':'pv-pill--warn';
@@ -6252,10 +6254,10 @@ function influencerView(){
   const q=String(s.infQ||'').trim().toLowerCase();
   let head='', body='';
   if(seg==='collab'){
-    const list=all.filter(r=>(type==='all'||r.type===type)&&(st==='all'||(st==='open'?!COL_DONE.includes(r.state):r.state===st))
+    const list=all.filter(r=>(type==='all'||colType(r)===type)&&(st==='all'||(st==='open'?!COL_DONE.includes(r.state):r.state===st))
       &&(!q||[r.title,r.handle,r.product_name,r.sku].some(v=>String(v||'').toLowerCase().includes(q))))
       .sort((x,y)=>Number(late(y))-Number(late(x))||String(y.ship_date||y.created_time||'').localeCompare(String(x.ship_date||x.created_time||'')));
-    head=`<div class="pv-seg" id="inf_type"><button class="${type==='all'?'is-on':''}" data-inftype="all">전체<i>${all.length}</i></button>${COLLAB_TYPES.map(t=>`<button class="${type===t?'is-on':''}" data-inftype="${t}">${t}<i>${all.filter(r=>r.type===t).length}</i></button>`).join('')}</div>
+    head=`<div class="pv-seg" id="inf_type"><button class="${type==='all'?'is-on':''}" data-inftype="all">전체<i>${all.length}</i></button>${COLLAB_TYPES.map(t=>`<button class="${type===t?'is-on':''}" data-inftype="${t}">${t}<i>${all.filter(r=>colType(r)===t).length}</i></button>`).join('')}</div>
       <select id="inf_st" data-native><option value="open" ${st==='open'?'selected':''}>진행 중만</option><option value="all" ${st==='all'?'selected':''}>상태 전체</option>${COLLAB_STATES.map(t=>`<option ${st===t?'selected':''}>${t}</option>`).join('')}</select>
       ${pxtSearch('inf_q','핸들·제품 검색',s.infQ)}`;
     body=msg||(!list.length?`<div class="pv-empty pd-msg">해당하는 협업이 없습니다</div>`:`<div class="pv-tw"><table class="pv-t pv-t--col">
@@ -6263,7 +6265,7 @@ function influencerView(){
       <tbody>${list.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const lt=late(r);
         return `<tr>
         <td class="m-n" data-l="인플루언서">${igLink(r.handle)}<span class="pv-sub">${esc(r.title||'')}</span></td>
-        <td class="m-n" data-l="유형">${esc(r.type||'—')}</td>
+        <td class="m-n" data-l="유형">${esc(colType(r)||'—')}</td>
         <td class="m-st"><span class="pv-pill ${colTone(r.state)}">${esc(r.state||'—')}</span></td>
         <td class="m-item"><div class="pv-item">${p&&p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}<div><b>${esc(r.product_name||(p&&p.name)||'—')}</b><span class="pv-sub">${esc([r.sku,r.qty?won(r.qty)+'개':''].filter(Boolean).join(' · '))}</span></div></div></td>
         <td class="pv-date m-n" data-l="발송">${esc(r.ship_date||'—')}</td>
@@ -6295,7 +6297,7 @@ function influencerView(){
     const tbl=(title,data,isH)=>`<div class="pd-sec"><div class="pd-sec__hd"><h4>${title}</h4></div><div class="pd-tablewrap"><div class="pv-tw"><table class="pv-t pv-t--perf">
       <thead><tr><th></th><th class="r">건수</th><th class="r">업로드</th><th class="r">미이행</th><th class="r">제공 수량</th><th class="r">제공비용</th><th class="r">판매액</th><th class="r">정산액</th></tr></thead>
       <tbody>${data.map(([k,x])=>`<tr><td class="m-item"><b>${isH&&k!=='—'?igLink(k):esc(k)}</b></td><td class="r m-n" data-l="건수">${x.n}</td><td class="r m-n" data-l="업로드">${x.up}<span class="pd-pct">${x.n?Math.round(x.up/x.n*100)+'%':''}</span></td><td class="r m-n" data-l="미이행">${x.miss}</td><td class="r m-n" data-l="제공 수량">${won(x.qty)}</td><td class="r m-n" data-l="제공비용">${won(x.cost)}</td><td class="r m-n" data-l="판매액">${won(x.sales)}</td><td class="r m-n" data-l="정산액">${won(x.settle)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
-    body=msg||(!all.length?'<div class="pv-empty pd-msg">협업 기록이 없습니다</div>':`<div class="pd-body">${tbl('유형별',by(r=>r.type))}${tbl('인플루언서별',by(r=>r.handle),true)}</div>`);
+    body=msg||(!all.length?'<div class="pv-empty pd-msg">협업 기록이 없습니다</div>':`<div class="pd-body">${tbl('유형별',by(r=>colType(r)))}${tbl('인플루언서별',by(r=>r.handle),true)}</div>`);
   }
   const segHtml=[['collab','협업',all.length],['people','인플루언서',people.length],['result','성과','']].map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-infseg="${k}">${l}${n!==''?`<i>${n}</i>`:''}</button>`).join('');
   return `<section class="pv">
