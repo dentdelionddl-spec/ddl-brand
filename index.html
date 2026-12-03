@@ -6230,7 +6230,7 @@ function devDetail(id){
 }
 
 /* 인플루언서 (ek-admin 브랜드커머스와 같은 구성): 협업 · 인플루언서 · 성과. 실명·연락처·주소·송장번호는 읽지 않음 */
-const COLLAB_TYPES=['시딩','마켓 협업','어필리에이트','공구','유료 광고'];
+const COLLAB_TYPES=['시딩','마켓 협업','어필리에이트','유료 광고'];
 const COLLAB_STATES=['후보','제안','진행중','제품발송','업로드대기','업로드완료','정산','종료','미이행'];
 const COL_DONE=['업로드완료','정산','종료','미이행'];
 const colTone=t=>['업로드완료','정산','종료'].includes(t)?'pv-pill--ok':t==='미이행'?'pv-pill--bad':t==='후보'||t==='제안'?'':'pv-pill--warn';
