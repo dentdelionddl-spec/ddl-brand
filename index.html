@@ -2389,7 +2389,6 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pv-total.is-bad b{color:var(--pv-bad)} #view .pv-total.is-bad em{background:#FDECEA;color:var(--pv-bad)}
 #view .pv-hint{margin-top:10px;padding:9px 11px;border-radius:8px;background:#F8F8FB;font-size:12px;color:var(--pv-ink2)}
 #view .pv-empty{padding:28px 6px;text-align:center;font-size:12.5px;color:var(--pv-mut)}
-#view .pv-subtab{align-self:center;margin-right:auto}
 #view .pv-t.pv-t--inb{min-width:980px}
 #view .pv-t--inb tbody tr{cursor:default}
 #view .pv-t--inb .pv-bad{color:var(--pv-bad)}
@@ -5901,7 +5900,7 @@ function lsSeg(bid,s){
 /* 제품 > 하위 탭 (라인시트 · 입고 일정). 입고 일정은 팀원 로그인에서만 (공유·임베드 링크에는 없음) */
 const pvSubOK=()=>!SHARE_KEY&&!EMBED;
 const pvSub=()=>pvSubOK()&&lsState().sub==='inbound'?'inbound':'ls';
-const pvSubSeg=()=>pvSubOK()?`<div class="pv-seg pv-subtab" id="pv_sub"><button class="${pvSub()==='ls'?'is-on':''}" data-pvsub="ls">라인시트</button><button class="${pvSub()==='inbound'?'is-on':''}" data-pvsub="inbound">입고 일정</button></div>`:'';
+const pvSubSeg=()=>pvSubOK()?`<div class="ux-tabs"><div class="pv-seg" id="pv_sub"><button class="${pvSub()==='ls'?'is-on':''}" data-pvsub="ls">라인시트</button><button class="${pvSub()==='inbound'?'is-on':''}" data-pvsub="inbound">입고 일정</button></div></div>`:'';
 function productsView(){
   if(pvSub()==='inbound') return inboundView();
   const b=brandOf(UI.brand); const all=productsOf(b.id); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id);
@@ -5914,12 +5913,12 @@ function productsView(){
   return `<section class="pv">
     <header class="pv-hd">
       <div><h2>제품</h2><p>${esc(b.name)} 라인시트 · 전체 ${all.length}개</p></div>
-      ${pvSubSeg()}
       <div class="pv-actions">
         <button class="pv-btn" data-act="ls-csv">${LS_ICO.down}엑셀 출력</button>
         <button class="pv-btn pv-btn--pri" data-act="prod-new">${LS_ICO.plus}제품 추가</button>
       </div>
     </header>
+    ${pvSubSeg()}
     <div class="pv-grid">
       <div class="pv-card">
         <div class="pv-card__hd"><h3>판매 조건</h3><small>${esc(b.name)} 전용 · 부가세 제외</small></div>
@@ -6014,9 +6013,9 @@ function inboundView(){
   return `<section class="pv">
     <header class="pv-hd">
       <div><h2>제품</h2><p>${esc(b.name)} 입고 일정 · EK INT 발주 기준${syncAt?` · ${esc(new Date(syncAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))} 받음`:''}</p></div>
-      ${pvSubSeg()}
       <div class="pv-actions"><button class="pv-btn" data-act="inb-reload">${c&&c.loading?'불러오는 중…':'새로고침'}</button></div>
     </header>
+    ${pvSubSeg()}
     <div class="pv-card pv-list">
       <div class="pv-list__hd">
         <div class="pv-seg" id="inb_seg">
