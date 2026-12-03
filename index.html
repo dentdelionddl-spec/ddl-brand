@@ -3110,6 +3110,20 @@ html body #view .thrfb__save:disabled{background:#fff;color:var(--mut);border-co
 html body #view .thrfb__in:focus{outline:none;border-color:#14161C;background:#fff}
 html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
+
+/* 드롭다운 통일: 버튼·펼친 목록 모두 같은 글꼴·크기·굵기 (PC 13px, 모바일 14px, 보통 굵기) */
+html body .dd:not(.dd--m),html body .dd--f{font-family:var(--sans) !important;font-size:13px !important;font-weight:500 !important;letter-spacing:normal !important}
+html body .ddpop button,html body .ddpop button[aria-selected="true"]{font-family:var(--sans) !important;font-size:13px !important;font-weight:500 !important;letter-spacing:normal !important;height:36px}
+html body .ddpop button[aria-selected="true"]{color:var(--ink)}
+html body #view .pv-list__hd .dd--f,html body #view .pv-kv .dd--f{width:auto;flex:0 0 auto;min-width:96px;max-width:220px;gap:12px}
+html body #view .pv-list__hd .dd--f{height:36px !important}
+html body #view .pv-kv .dd--f{height:32px !important}
+@media(max-width:760px){
+  html body .dd:not(.dd--m),html body .dd--f,html body .modal .dd--f{font-size:14px !important}
+  html body .ddpop button,html body .ddpop button[aria-selected="true"]{font-size:14px !important;height:44px}
+  html body #view .pv-list__hd .dd--f{width:100%;max-width:none;min-width:0}
+  html body #view .pv-list__hd select:only-of-type+.dd--f{grid-column:1 / -1}
+}
 </style>
 </head>
 <body>
@@ -4229,13 +4243,17 @@ function ddOpen(btn){
 }
 function ddMenu(btn,opts,cur,onPick){
   ddClose(); btn.setAttribute('aria-expanded','true');
-  const r=btn.getBoundingClientRect(), pop=document.createElement('div');
+  const pop=document.createElement('div');
   pop.className='ddpop'; pop.setAttribute('role','listbox');
   pop.innerHTML=opts.map(([v,l])=>`<button role="option" data-v="${esc(v)}" aria-selected="${v===cur}"><span>${esc(l)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg></button>`).join('');
   document.body.appendChild(pop);
+  /* 항상 버튼 바로 아래로 펼침. 아래 공간이 모자라면 버튼을 화면 가운데로 올린 뒤 펼침 */
+  let r=btn.getBoundingClientRect();
+  const need=Math.min(pop.offsetHeight, 260)+16;
+  if(window.innerHeight-r.bottom<need){ btn.scrollIntoView({block:'center'}); r=btn.getBoundingClientRect(); }
   const w=Math.max(r.width,200), left=Math.min(Math.max(8,r.left), window.innerWidth-w-8);
-  const below=window.innerHeight-r.bottom, h=pop.offsetHeight;
-  pop.style.cssText=`left:${left}px;min-width:${w}px;`+(below<h+16 && r.top>below ? `bottom:${window.innerHeight-r.top+6}px` : `top:${r.bottom+6}px`);
+  const room=Math.max(120, window.innerHeight-r.bottom-14);
+  pop.style.cssText=`left:${left}px;min-width:${w}px;top:${r.bottom+6}px;max-height:${Math.min(room,360)}px`;
   pop.querySelectorAll('[data-v]').forEach(o=>o.onclick=()=>{ ddClose(); onPick(o.dataset.v); });
   const sel=pop.querySelector('[aria-selected="true"]'); if(sel) sel.scrollIntoView({block:'nearest'});
   setTimeout(()=>{ const off=e=>{ if(!pop.contains(e.target)&&e.target!==btn&&!btn.contains(e.target)){ ddClose(); document.removeEventListener('pointerdown',off,true); } }; document.addEventListener('pointerdown',off,true); },0);
@@ -6097,7 +6115,7 @@ function productsView(){
       <div class="pv-card">
         <div class="pv-card__hd"><h3>판매 조건</h3><small>${esc(b.name)} 전용 · 부가세 제외</small></div>
         <div class="pv-card__bd">
-          <div class="pv-kv"><span>판매 채널</span><select id="ls_ch" data-native>${lsChannels(b.id).map(k=>`<option ${k===s.ch?'selected':''}>${esc(k)}</option>`).join('')||'<option value="">설정에서 채널 추가</option>'}</select></div>
+          <div class="pv-kv"><span>판매 채널</span><select id="ls_ch">${lsChannels(b.id).map(k=>`<option ${k===s.ch?'selected':''}>${esc(k)}</option>`).join('')||'<option value="">설정에서 채널 추가</option>'}</select></div>
           <div class="pv-kv"><span>채널 수수료</span>${num('ls_fee',lsFee(s),'%',0.1)}</div>
           <div class="pv-kv"><span>할인율</span><div class="pv-slider"><input type="range" id="ls_disc" min="0" max="70" step="1" value="${s.disc}"><b id="ls_disc_v">${s.disc}%</b></div></div>
           <div class="pv-kv"><span>부대비</span>${num('ls_pack',s.pack??3000,'원',100,1)}</div>
@@ -6120,10 +6138,10 @@ function productsView(){
       <div class="pv-list__hd">
         ${s.app?`<div class="pv-seg pv-seg--se" id="ls_seseg">${lsSeSeg(b.id,s)}</div><div class="pv-break-row"></div>`:''}
         <div class="pv-seg" id="ls_seg">${lsSeg(b.id,s)}</div>
-        ${s.app?'':`<select id="ls_mat" data-native>${o(LS_MATS,s.mat,'소재 전체')}</select>`}
-        <select id="ls_st" data-native>${o(PSTATUS,s.st,'상태 전체')}</select>
-        ${s.app?'':`<select id="ls_yr" data-native>${o(years,s.yr,'출시연도')}</select>
-        <select id="ls_qt" data-native>${o(['Q1','Q2','Q3','Q4'],s.qt,'분기')}</select>`}
+        ${s.app?'':`<select id="ls_mat">${o(LS_MATS,s.mat,'소재 전체')}</select>`}
+        <select id="ls_st">${o(PSTATUS,s.st,'상태 전체')}</select>
+        ${s.app?'':`<select id="ls_yr">${o(years,s.yr,'출시연도')}</select>
+        <select id="ls_qt">${o(['Q1','Q2','Q3','Q4'],s.qt,'분기')}</select>`}
         <label class="pv-search">${LS_ICO.search}<input type="search" id="ls_q" placeholder="품목명·품목코드 검색" value="${esc(s.q)}"></label>
       </div>
       <div class="pv-kpis" id="ls_sum">${B.sum}</div>
@@ -6417,7 +6435,7 @@ function influencerView(){
       &&(!q||[r.title,r.handle,r.product_name,r.sku].some(v=>String(v||'').toLowerCase().includes(q))))
       .sort((x,y)=>Number(late(y))-Number(late(x))||String(y.ship_date||y.created_time||'').localeCompare(String(x.ship_date||x.created_time||'')));
     head=`<div class="pv-seg" id="inf_type"><button class="${type==='all'?'is-on':''}" data-inftype="all">전체<i>${all.length}</i></button>${COLLAB_TYPES.map(t=>`<button class="${type===t?'is-on':''}" data-inftype="${t}">${t}<i>${all.filter(r=>colType(r)===t).length}</i></button>`).join('')}</div>
-      <select id="inf_st" data-native><option value="open" ${st==='open'?'selected':''}>진행 중만</option><option value="all" ${st==='all'?'selected':''}>상태 전체</option>${COLLAB_STATES.map(t=>`<option ${st===t?'selected':''}>${t}</option>`).join('')}</select>
+      <select id="inf_st"><option value="open" ${st==='open'?'selected':''}>진행 중만</option><option value="all" ${st==='all'?'selected':''}>상태 전체</option>${COLLAB_STATES.map(t=>`<option ${st===t?'selected':''}>${t}</option>`).join('')}</select>
       ${pxtSearch('inf_q','핸들·제품 검색',s.infQ)}`;
     body=msg||(!list.length?`<div class="pv-empty pd-msg">해당하는 협업이 없습니다</div>`:`<div class="pv-tw"><table class="pv-t pv-t--col">
       <thead><tr><th>인플루언서</th><th>유형</th><th>상태</th><th>제품</th><th>발송</th><th>업로드 마감</th><th>업로드</th><th class="r">비용</th><th class="r">판매 · 정산</th></tr></thead>
