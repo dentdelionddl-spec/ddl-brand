@@ -2953,7 +2953,14 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pv-t td.m-st{position:absolute;right:16px;top:14px}
   html body #view .pv-t td.m-edit{display:none !important}
   html body #view .pv-t--pd td.m-item,html body #view .pv-t--col td.m-item,html body #view .pv-t--inb td.m-item{order:-1}
-  html body #view .pv-t--inb td.m-n{height:auto !important;min-height:0 !important}
+  html body #view .pv-t--inb td.m-n{height:auto !important;min-height:0 !important;white-space:normal !important;overflow:visible !important;text-overflow:clip !important;overflow-wrap:anywhere}
+  html body #view .pv-t--inb td.m-item{padding-right:88px !important;min-width:0}
+  html body #view .pv-t--inb td.m-item .pv-item{min-width:0}
+  html body #view .pv-t--inb td.m-item .pv-item>div{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+  html body #view .pv-t--inb td.m-st{height:auto !important;line-height:1 !important}
+  html body #view .pv-t--inb td{height:auto !important;min-height:0 !important;max-height:none !important}
+  html body #view .pv-t--inb td.m-item .pv-sub{white-space:normal !important;overflow:visible !important;text-overflow:clip !important}
+  html body #view .pv-t--inb td.pv-date b{white-space:nowrap}
   html body #view .pv-t--inb td.m-n .pv-sub{display:block;margin:2px 0 0 !important;overflow:hidden;text-overflow:ellipsis}
   html body #view .pv-t--col td.m-n .pv-sub{display:block;margin-left:0}
   html body #view .pd-tablewrap{margin:0 -20px -18px}
@@ -2962,6 +2969,7 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-board{grid-template-columns:repeat(6,78vw);padding:14px 16px}
   html body #view .pd-notes{padding:14px 16px}
 }
+@media (max-width:340px){html body #view .pv-t--inb tr{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
 /* 일정(업무 제외): 유형별 형광 포인트색 — 진한 바탕 틴트 + 검정 글씨 */
 html:root body .calx .cell .ev:not(.ev--task):not(.ev--mid):not(.ev--end){background:color-mix(in srgb,var(--c) 26%,#fff) !important;color:#14161C !important;box-shadow:inset 4px 0 0 var(--c),0 0 0 1px color-mix(in srgb,var(--c) 70%,#14161C 10%) inset !important}
 html:root body .calx .cell .ev:not(.ev--task) .evchk{border-color:#14161C !important}
