@@ -2396,6 +2396,44 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pv-t--col .pv-bad,#view .pv-t--pd .pv-bad{color:var(--pv-bad)}
 #view .pd-handle{font-weight:600}
 #view .pd-msg{padding:36px 16px;white-space:normal;line-height:1.5}
+#view .pv-t.pv-t--ppl{min-width:760px} #view .pv-t.pv-t--perf{min-width:820px}
+#view .pv-t--ppl tbody tr,#view .pv-t--perf tbody tr{cursor:default}
+#view .pv-t--pd tbody tr{cursor:pointer}
+#view .pv-t--pd tr.is-done td{color:var(--pv-ink2)}
+#view .pd-ok{font-size:12px;font-weight:600;color:var(--pv-ok)}
+#view .pd-pct{margin-left:5px;font-size:11px;color:var(--pv-mut)}
+#view a.pd-handle{color:var(--pv-ink);text-decoration:none} #view a.pd-handle:hover{text-decoration:underline}
+#view .pd-board{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:10px;padding:16px 18px 18px;overflow-x:auto}
+#view .pd-col{background:#F6F7FA;border-radius:12px;padding:8px;min-width:0;display:flex;flex-direction:column}
+#view .pd-col__hd{display:flex;align-items:center;gap:6px;padding:4px 6px 10px}
+#view .pd-col__hd b{font-size:12.5px;font-weight:650}
+#view .pd-col__hd i{font-style:normal;font-size:11.5px;color:var(--pv-mut)}
+#view .pd-col__bd{display:grid;gap:8px;align-content:start}
+#view .pd-col__empty{display:block;padding:14px 6px;text-align:center;font-size:11.5px;color:var(--pv-mut)}
+#view .pd-card{all:unset;box-sizing:border-box;display:block;width:100%;background:#fff;border:1px solid var(--pv-line);border-radius:10px;padding:8px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+#view .pd-card:hover{border-color:#C9CDD8;box-shadow:0 2px 8px rgba(16,20,32,.06)}
+#view .pd-card img{display:block;width:100%;height:96px;object-fit:cover;border-radius:7px;margin-bottom:7px;background:#F1F2F6}
+#view .pd-card b{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--pv-ink)}
+#view .pd-card p{margin:3px 0 0;font-size:11.5px;line-height:1.45;color:var(--pv-mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .pd-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#view .pd-tags:empty{display:none}
+#view .pd-tags em{font-style:normal;font-size:10.5px;font-weight:600;color:var(--pv-ink2);background:#F3F4F8;border-radius:5px;padding:2px 6px}
+#view .pd-tags em.is-acc{background:var(--pv-acc-bg);color:#5C7300}
+#view .pd-notes{padding:16px 18px 18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#view .pd-note{cursor:pointer;transition:border-color .12s}
+#view .pd-note:hover{border-color:#C9CDD8}
+#view .pd-note__hd{justify-content:flex-start}
+#view .pd-note__hd img{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none;background:#F1F2F6}
+#view .pd-note__hd > div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+#view .pd-note p{max-height:none;display:-webkit-box;-webkit-line-clamp:10;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.pd-detail{display:grid;gap:14px}
+.pd-detail__imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.pd-detail__imgs img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block;background:#F1F2F6}
+.pd-detail__kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px}
+.pd-kv span{display:block;font-size:11.5px;color:var(--mut)} .pd-kv b{font-size:13px;font-weight:600}
+.pd-kv a{color:inherit}
+.pd-detail__memo{margin:0;font-size:13px;line-height:1.65;color:var(--ink2);padding:12px 14px;background:#F8F8FB;border-radius:10px}
+.pd-detail__note{margin:0;font-size:11.5px;color:var(--mut)}
 #view .pd-link{font-size:12.5px;font-weight:600;color:var(--pv-ink);text-decoration:none;border-bottom:1px solid var(--pv-line)}
 #view .pd-memo{max-width:220px;white-space:nowrap}
 #view .pd-body{display:grid;gap:0}
@@ -2916,6 +2954,8 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-tablewrap{margin:0 -20px -18px}
   html body #view .pd-sec{padding:16px}
   html body #view .pd-notes,html body #view .pd-grid{grid-template-columns:1fr}
+  html body #view .pd-board{grid-template-columns:repeat(6,78vw);padding:14px 16px}
+  html body #view .pd-notes{padding:14px 16px}
 }
 /* 일정(업무 제외): 유형별 형광 포인트색 — 진한 바탕 틴트 + 검정 글씨 */
 html:root body .calx .cell .ev:not(.ev--task):not(.ev--mid):not(.ev--end){background:color-mix(in srgb,var(--c) 26%,#fff) !important;color:#14161C !important;box-shadow:inset 4px 0 0 var(--c),0 0 0 1px color-mix(in srgb,var(--c) 70%,#14161C 10%) inset !important}
@@ -3562,7 +3602,7 @@ function topbar(){
     </header>`;
 
   const b=brandOf(UI.brand);
-  const tabs=[['calendar','캘린더'],['kpi','KPI'],['tasks','업무'],['plans','콘텐츠'],['ads','광고'],['sales','매출·손익'],['products','제품']];
+  const tabs=[['calendar','캘린더'],['kpi','KPI'],['tasks','업무'],['plans','콘텐츠'],['ads','광고'],['sales','매출·손익'],['products','제품'],...(infOK()?[['influencer','인플루언서']]:[])];
   return `<header class="topbar">
     <div class="tophead">
       <div>
@@ -3601,6 +3641,7 @@ function viewHtml(){
     case 'ads': return adsView();
     case 'sales': return salesView();
     case 'products': return productsView();
+    case 'influencer': return infOK()?influencerView():calendarView();
     default: return calendarView();
   }
 }
@@ -3992,7 +4033,7 @@ function mBrandsView(){
   const ym=TODAY.slice(0,7);
   if(UI.mBrand && brandOf(UI.mBrand)){
     const b=brandOf(UI.mBrand); UI.brand=b.id;
-    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['ads','광고'],['sales','매출'],['products','제품']];
+    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['ads','광고'],['sales','매출'],['products','제품'],...(infOK()?[['influencer','인플루언서']]:[])];
     if(!tabs.some(([k])=>k===UI.tab)) UI.tab='calendar';
     let inner='';
     if(UI.tab==='calendar'){ return mCalView(b.id).replace('<section class="mv">',`<section class="mv">${mSeg(tabs.map(([k,l])=>[k,l]),UI.tab,'data-mbtab')}`); }
@@ -5939,13 +5980,12 @@ function lsSeg(bid,s){
 }
 /* 제품 > 하위 탭 (라인시트 · 입고 일정). 입고 일정은 팀원 로그인에서만 (공유·임베드 링크에는 없음) */
 const pvSubOK=()=>!SHARE_KEY&&!EMBED;
-const PV_SUBS=[['ls','라인시트'],['inbound','입고 일정'],['dev','개발'],['collab','시딩']];
+const PV_SUBS=[['ls','라인시트'],['inbound','발주·입고'],['dev','상품 개발·업로드']];
 const pvSub=()=>{ const v=lsState().sub; return pvSubOK()&&PV_SUBS.some(([k])=>k===v)?v:'ls'; };
 const pvSubSeg=()=>pvSubOK()?`<div class="ux-tabs"><div class="pv-seg" id="pv_sub">${PV_SUBS.map(([k,l])=>`<button class="${pvSub()===k?'is-on':''}" data-pvsub="${k}">${l}</button>`).join('')}</div></div>`:'';
 function productsView(){
   if(pvSub()==='inbound') return inboundView();
   if(pvSub()==='dev') return devView();
-  if(pvSub()==='collab') return collabView();
   const b=brandOf(UI.brand); const all=productsOf(b.id); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id);
   const cnt=k=>all.filter(p=>(p.kind||'기타')===k).length; const kinds=lsKinds(b.id,s.app);
   const years=[...new Set(all.map(p=>lsQ(p).y).filter(Boolean))].sort();
@@ -6091,7 +6131,7 @@ async function pxtLoad(action, name, force){
   try{ const j=await api({action,brand:name}); c.rows=j.results||[]; c.err=j.error||''; c.missing=!!j.missing; }
   catch(e){ c.err=e.message||String(e); }
   c.loading=false; c.at=Date.now();
-  if(UI.tab==='products'&&pvSub()===(action==='productdev'?'dev':'collab')&&brandOf(UI.brand).name===name) render();
+  if((action==='productdev'?UI.tab==='products'&&pvSub()==='dev':UI.tab==='influencer')&&brandOf(UI.brand).name===name) render();
 }
 function pxtGet(action){ const b=brandOf(UI.brand); const c=PXT[action+':'+b.name];
   if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>pxtLoad(action,b.name),0);
@@ -6116,129 +6156,170 @@ const pxtK=(k,v)=>`<div class="pv-kpi"><span>${k}</span><b>${v}</b></div>`;
 const pxtSearch=(id,ph,v)=>`<label class="pv-search">${LS_ICO.search}<input type="search" id="${id}" placeholder="${ph}" value="${esc(v||'')}"></label>`;
 const pxtText=t=>esc(String(t||'').trim()).replace(/\n/g,'<br>');
 
-const DEV_KINDS=['업로드','아이디어','기획 라인','전략'];
+/* 상품 개발 · 업로드 (ek-admin 브랜드커머스와 같은 흐름): 개발 보드(아이디어 → 샘플 → 업로드 준비 → 업로드 완료) · 업로드 · 기획 라인 · 전략 */
+const DEV_STAGES=['아이디어','샘플 요청','샘플 진행','업로드 준비','업로드 완료','보류'];
+const devTone=t=>/완료/.test(t||'')?'pv-pill--ok':/보류/.test(t||'')?'pv-pill--bad':/샘플|준비|중/.test(t||'')?'pv-pill--warn':'';
 function devView(){
-  const b=brandOf(UI.brand); const s=lsState(); const f=DEV_KINDS.includes(s.devF)?s.devF:'all';
+  const b=brandOf(UI.brand); const s=lsState(); const seg=['dev','upload','line','strategy'].includes(s.devSeg)?s.devSeg:'dev';
   const c=pxtGet('productdev'); const all=(c&&c.rows)||[];
   const q=String(s.devQ||'').trim().toLowerCase();
-  const hit=r=>!q||[r.title,r.sku,r.memo,r.category,r.material,r.body_markdown].some(v=>String(v||'').toLowerCase().includes(q));
-  const of=k=>all.filter(r=>(r.kind||'')===k);
-  const ym=kstToday().slice(0,7);
-  const up=of('업로드'), upDone=up.filter(r=>r.stage==='업로드 완료');
-  const msg=pxtMsg(c,'제품 개발');
-  const seg=`<button class="${f==='all'?'is-on':''}" data-devf="all">전체<i>${all.length}</i></button>`
-    +DEV_KINDS.map(k=>`<button class="${f===k?'is-on':''}" data-devf="${k}">${k}<i>${of(k).length}</i></button>`).join('');
-  const show=k=>f==='all'||f===k;
-  const stagePill=r=>{ const t=r.stage||'—'; const cls=/완료/.test(t)?'pv-pill--ok':/준비|중/.test(t)?'pv-pill--warn':''; return `<span class="pv-pill ${cls}">${esc(t)}</span>`; };
-  const sec=(title,n,inner)=>`<div class="pd-sec"><div class="pd-sec__hd"><h4>${title}</h4><i>${n}</i></div>${inner}</div>`;
-  /* 업로드: 표 */
-  const upRows=up.filter(hit).sort((x,y)=>String(y.upload_date||'').localeCompare(String(x.upload_date||''))||String(x.title||'').localeCompare(String(y.title||''),'ko'));
-  const upTable=`<div class="pv-tw"><table class="pv-t pv-t--pd">
-      <thead><tr><th>업로드일</th><th>품목</th><th>SKU</th><th>종류</th><th>소재</th><th class="r">목표가</th><th class="r">판매가</th><th class="r">현재고</th><th>단계</th></tr></thead>
-      <tbody>${(!upRows.length?`<tr><td colspan="9"><div class="pv-empty">${up.length?'조건에 맞는 업로드 기록이 없습니다':'업로드 기록이 없습니다'}</div></td></tr>`
-      :upRows.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const img=(p&&p.img)||pxtImgs(r.images)[0];
-        return `<tr>
-        <td class="pv-date m-n" data-l="업로드일"><b>${esc(r.upload_date||'—')}</b></td>
-        <td class="m-item"><div class="pv-item">${img?`<img src="${esc(img)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}
-          <div><b>${esc(r.title||'—')}</b>${p&&p.name&&p.name!==r.title?`<span class="pv-sub">${esc(p.name)}</span>`:p?'':'<span class="pv-sub">라인시트에 없는 SKU</span>'}</div></div></td>
-        <td class="pv-code m-n" data-l="SKU">${esc(r.sku||'—')}</td>
-        <td class="m-kind">${esc(r.category||(p&&p.kind)||'—')}</td>
-        <td class="m-mat">${esc(r.material||(p&&p.mat)||'—')}</td>
-        <td class="r m-n" data-l="목표가">${r.target_price?won(r.target_price):'—'}</td>
-        <td class="r m-n" data-l="판매가">${p&&p.price?won(p.price):'—'}</td>
-        <td class="r m-n" data-l="현재고">${p&&p.stock!==''&&p.stock!=null?won(p.stock):'—'}</td>
-        <td class="m-st">${stagePill(r)}</td></tr>`; }).join(''))}</tbody></table></div>`;
-  /* 아이디어: 이미지 카드 */
-  const ideas=of('아이디어').filter(hit).sort((x,y)=>(x.sort??999)-(y.sort??999));
-  const ideaGrid=ideas.length?`<div class="pd-grid">${ideas.map(r=>{ const im=pxtImgs(r.images);
-    return `<article class="pd-idea">
-      <div class="pd-idea__img${im.length?'':' is-empty'}">${im.length?`<img src="${esc(im[0])}" alt="" loading="lazy">${im.length>1?`<i>+${im.length-1}</i>`:''}`:'<span>이미지 없음</span>'}</div>
-      <div class="pd-idea__bd"><b>${esc(r.title||'(제목 없음)')}</b>
-        ${r.memo?`<p>${pxtText(r.memo)}</p>`:''}
-        <div class="pd-meta">${r.target_price?`<span>목표가 ${won(r.target_price)}원</span>`:''}${r.category?`<span>${esc(r.category)}</span>`:''}${/^https?:/.test(r.ref_url||'')?`<a href="${esc(r.ref_url)}" target="_blank" rel="noopener">레퍼런스 ↗</a>`:''}</div>
-      </div></article>`; }).join('')}</div>`:`<div class="pv-empty">${of('아이디어').length?'조건에 맞는 아이디어가 없습니다':'아이디어가 없습니다'}</div>`;
-  /* 기획 라인 · 전략: 글 카드 */
-  const notes=k=>{ const list=of(k).filter(hit).sort((x,y)=>(x.sort??999)-(y.sort??999));
-    return list.length?`<div class="pd-notes">${list.map(r=>`<article class="pd-note">
-      <div class="pd-note__hd"><b>${esc(r.title||'(제목 없음)')}</b>${stagePill(r)}</div>
-      ${r.memo||r.body_markdown?`<p>${pxtText([r.memo,r.body_markdown].filter(Boolean).join('\n\n'))}</p>`:'<p class="is-empty">내용 없음</p>'}
-    </article>`).join('')}</div>`:`<div class="pv-empty">${of(k).length?`조건에 맞는 ${k}이(가) 없습니다`:`${k} 기록이 없습니다`}</div>`; };
-  const body=msg?msg
-    : f==='업로드'?upTable
-    : `<div class="pd-body">${[
-        show('업로드')?sec('업로드',up.filter(hit).length,`<div class="pd-tablewrap">${upTable}</div>`):'',
-        show('아이디어')?sec('아이디어',ideas.length,ideaGrid):'',
-        show('기획 라인')?sec('기획 라인',of('기획 라인').filter(hit).length,notes('기획 라인')):'',
-        show('전략')?sec('전략',of('전략').filter(hit).length,notes('전략')):''].join('')}</div>`;
+  const hit=r=>!q||[r.title,r.sku,r.memo].some(v=>String(v||'').toLowerCase().includes(q));
+  const of=k=>all.filter(r=>(r.kind||'아이디어')===k&&hit(r));
+  const dev=of('아이디어'), up=of('업로드'), lines=of('기획 라인'), strat=of('전략');
+  const ord=(x,y)=>Number(x.sort||0)-Number(y.sort||0);
+  const msg=pxtMsg(c,'상품 개발');
+  const segHtml=[['dev','개발',dev.length],['upload','업로드',up.length],['line','기획 라인',lines.length],['strategy','전략',strat.length]]
+    .map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-devseg="${k}">${l}<i>${n}</i></button>`).join('');
+  let body='';
+  if(msg) body=msg;
+  else if(seg==='dev'){
+    body=`<div class="pd-board">${DEV_STAGES.map(st=>{ const items=dev.filter(r=>(r.stage||'아이디어')===st).sort(ord);
+      return `<div class="pd-col"><div class="pd-col__hd"><b>${st}</b><i>${items.length}</i></div>
+        <div class="pd-col__bd">${items.length?items.map(r=>{ const im=pxtImgs(r.images)[0];
+          return `<button type="button" class="pd-card" data-devopen="${esc(r.id)}">
+            ${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}
+            <b>${esc(r.title||'제목 없음')}</b>
+            ${r.memo?`<p>${esc(r.memo)}</p>`:''}
+            <span class="pd-tags">${r.ek_sample_no?`<em class="is-acc">샘플 ${esc(r.ek_sample_no)}</em>`:''}${r.ref_url?'<em>링크</em>':''}${r.target_price?`<em>${won(r.target_price)}원</em>`:''}${pxtImgs(r.images).length>1?`<em>이미지 ${pxtImgs(r.images).length}</em>`:''}</span>
+          </button>`; }).join(''):'<span class="pd-col__empty">없음</span>'}</div></div>`; }).join('')}</div>`;
+  }
+  else if(seg==='upload'){
+    const list=[...up].sort((x,y)=>Number(x.stage==='업로드 완료')-Number(y.stage==='업로드 완료')||String(y.upload_date||'').localeCompare(String(x.upload_date||'')));
+    body=!list.length?`<div class="pv-empty pd-msg">${all.some(r=>r.kind==='업로드')?'조건에 맞는 업로드가 없습니다':'업로드 계획이 없습니다'}</div>`
+    :`<div class="pv-tw"><table class="pv-t pv-t--pd">
+      <thead><tr><th>품목</th><th>품목코드</th><th>소재 · 종류</th><th class="r">판매가</th><th>라인시트</th><th>업로드</th><th>업로드일</th></tr></thead>
+      <tbody>${list.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const done=r.stage==='업로드 완료'; const im=pxtImgs(r.images)[0]||(p&&p.img);
+        return `<tr class="${done?'is-done':''}" data-devopen="${esc(r.id)}">
+        <td class="m-item"><div class="pv-item">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}<div><b>${esc(r.title||'—')}</b></div></div></td>
+        <td class="pv-code m-n" data-l="품목코드">${esc(r.sku||'—')}</td>
+        <td class="m-n" data-l="소재 · 종류">${esc([r.material,r.category].filter(Boolean).join(' · ')||'—')}</td>
+        <td class="r m-n" data-l="판매가">${r.target_price?won(r.target_price):p&&p.price?won(p.price):'—'}</td>
+        <td class="m-n" data-l="라인시트">${p?`<span class="pd-ok">있음 · 재고 ${won(p.stock||0)}</span>`:'<span class="pv-sub" style="margin:0">없음</span>'}</td>
+        <td class="m-st"><span class="pv-pill ${done?'pv-pill--ok':'pv-pill--warn'}">${done?'업로드 완료':'준비'}</span></td>
+        <td class="pv-date m-n" data-l="업로드일">${done?esc(r.upload_date||'—'):''}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+  else{
+    const list=(seg==='line'?lines:strat).sort(ord);
+    body=!list.length?'<div class="pv-empty pd-msg">아직 없습니다</div>'
+    :`<div class="pd-notes">${list.map(r=>{ const im=pxtImgs(r.images)[0]; return `<article class="pd-note" data-devopen="${esc(r.id)}">
+      <div class="pd-note__hd">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}<div><b>${esc(r.title||'(제목 없음)')}</b>${seg==='strategy'&&r.stage?`<span class="pv-pill ${devTone(r.stage)}">${esc(r.stage)}</span>`:''}</div></div>
+      ${r.memo||r.body_markdown?`<p>${pxtText([r.memo,r.body_markdown].filter(Boolean).join('\n\n'))}</p>`:''}
+    </article>`; }).join('')}</div>`;
+  }
   return `<section class="pv">
-    ${pxtHd(b,'제품 개발 · 전략부터 업로드까지','pd-reload')}
+    ${pxtHd(b,'상품 개발 · 업로드 · 아이디어 → EK 샘플 → 업로드 준비 → 업로드 완료','pd-reload')}
     <div class="pv-card pv-list">
       <div class="pv-list__hd">
-        <div class="pv-seg" id="dev_seg">${seg}</div>
-        ${pxtSearch('dev_q','제목·SKU·메모 검색',s.devQ)}
+        <div class="pv-seg" id="dev_seg">${segHtml}</div>
+        ${pxtSearch('dev_q','제목·품목코드·메모 검색',s.devQ)}
       </div>
-      <div class="pv-kpis">${pxtK('업로드 완료',upDone.length+'개')+pxtK(`${Number(ym.slice(5))}월 업로드`,up.filter(r=>String(r.upload_date||'').startsWith(ym)).length+'개')+pxtK('업로드 준비',(up.length-upDone.length)+'개')+pxtK('아이디어',of('아이디어').length+'개')+pxtK('기획 라인 · 전략',(of('기획 라인').length+of('전략').length)+'개')}</div>
       ${body}
     </div>
   </section>`;
 }
+function devDetail(id){
+  const b=brandOf(UI.brand); const c=PXT['productdev:'+b.name]; const r=((c&&c.rows)||[]).find(x=>x.id===id); if(!r) return;
+  const im=pxtImgs(r.images); const p=pxtProd(b.id,r.product_id,r.sku);
+  const kv=(k,v)=>v?`<div class="pd-kv"><span>${k}</span><b>${v}</b></div>`:'';
+  modal({title:r.title||'상품 개발', footer:false, body:`<div class="pd-detail">
+    ${im.length?`<div class="pd-detail__imgs">${im.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy"></a>`).join('')}</div>`:''}
+    <div class="pd-detail__kv">${kv('구분',esc(r.kind||''))}${kv('단계',esc(r.stage||''))}${kv('품목코드',esc(r.sku||''))}${kv('소재 · 종류',esc([r.material,r.category].filter(Boolean).join(' · ')))}${kv('목표가',r.target_price?won(r.target_price)+'원':'')}${kv('EK 샘플',esc(r.ek_sample_no||''))}${kv('업로드일',esc(r.upload_date||''))}${kv('라인시트',p?esc(p.name)+' · 재고 '+won(p.stock||0):'')}${kv('레퍼런스',/^https?:/.test(r.ref_url||'')?`<a href="${esc(r.ref_url)}" target="_blank" rel="noopener">열기 ↗</a>`:'')}</div>
+    ${r.memo||r.body_markdown?`<p class="pd-detail__memo">${pxtText([r.memo,r.body_markdown].filter(Boolean).join('\n\n'))}</p>`:''}
+    <p class="pd-detail__note">EK INT 브랜드커머스에서 입력한 내용이에요. 고치는 건 EK INT에서 해 주세요.</p>
+  </div>`});
+}
 
-const COL_DONE=t=>/완료/.test(t||'');
-function collabView(){
-  const b=brandOf(UI.brand); const s=lsState();
-  const c=pxtGet('collabs'); const all=(c&&c.rows)||[];
-  const states=[...new Set(all.map(r=>r.state||'미정'))].sort((x,y)=>Number(COL_DONE(x))-Number(COL_DONE(y))||x.localeCompare(y,'ko'));
-  const f=states.includes(s.colF)?s.colF:'all';
-  const q=String(s.colQ||'').trim().toLowerCase();
-  const rows=all.filter(r=>(f==='all'||(r.state||'미정')===f)
-    &&(!q||[r.handle,r.product_name,r.sku,r.title,r.memo,r.result_memo].some(v=>String(v||'').toLowerCase().includes(q))))
-    .sort((x,y)=>String(y.ship_date||y.upload_date||y.created_time||'').localeCompare(String(x.ship_date||x.upload_date||x.created_time||'')));
-  const today=kstToday();
-  const wait=all.filter(r=>!COL_DONE(r.state)), done=all.length-wait.length;
-  const late=wait.filter(r=>r.due_date&&r.due_date<today).length;
-  const cost=all.reduce((a,r)=>a+Number(r.cost||0),0), sales=all.reduce((a,r)=>a+Number(r.sales||0),0);
-  const seg=`<button class="${f==='all'?'is-on':''}" data-colf="all">전체<i>${all.length}</i></button>`
-    +states.map(t=>`<button class="${f===t?'is-on':''}" data-colf="${esc(t)}">${esc(t)}<i>${all.filter(r=>(r.state||'미정')===t).length}</i></button>`).join('');
-  const pill=t=>`<span class="pv-pill ${COL_DONE(t)?'pv-pill--ok':/취소|보류/.test(t||'')?'pv-pill--bad':'pv-pill--warn'}">${esc(t||'미정')}</span>`;
-  const fol=n=>{ n=Number(n||0); return !n?'':n>=10000?(Math.round(n/1000)/10)+'만':won(n); };
-  const msg=pxtMsg(c,'시딩');
-  const body=(!rows.length?`<tr><td colspan="10"><div class="pv-empty">${all.length?'조건에 맞는 시딩 기록이 없습니다':'시딩·협업 기록이 없습니다'}</div></td></tr>`
-    :rows.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const lateCls=!COL_DONE(r.state)&&r.due_date&&r.due_date<today?' pv-bad':'';
-      const who=[r.grade,fol(r.followers)&&`팔로워 ${fol(r.followers)}`,r.platform].filter(Boolean).join(' · ');
-      return `<tr>
-      <td class="pv-date m-n" data-l="발송일"><b>${esc(r.ship_date||'—')}</b><span class="pv-sub">${esc(r.type||'')}</span></td>
-      <td class="m-n" data-l="인플루언서"><b class="pd-handle">${esc(r.handle||'—')}</b>${who?`<span class="pv-sub">${esc(who)}</span>`:''}</td>
-      <td class="m-st">${pill(r.state)}</td>
-      <td class="m-item"><div class="pv-item">${p&&p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}
-        <div><b>${esc(r.product_name||(p&&p.name)||'—')}</b><span class="pv-sub pv-code">${esc(r.sku||'')}</span></div></div></td>
-      <td class="r m-n" data-l="수량">${r.qty!=null?won(r.qty):'—'}</td>
-      <td class="pv-date m-n${lateCls}" data-l="업로드 마감">${esc(r.due_date||'—')}</td>
-      <td class="pv-date m-n" data-l="업로드일">${esc(r.upload_date||'—')}</td>
-      <td class="r m-n" data-l="제공비용">${r.cost?won(r.cost):'—'}</td>
-      <td class="r m-n" data-l="판매액">${r.sales?won(r.sales):'—'}</td>
-      <td class="m-n" data-l="링크 · 메모">${/^https?:/.test(r.link||'')?`<a class="pd-link" href="${esc(r.link)}" target="_blank" rel="noopener">보기 ↗</a>`:''}${r.result_memo||r.memo?`<span class="pv-sub pd-memo" title="${esc([r.result_memo,r.memo].filter(Boolean).join(' / '))}">${esc([r.result_memo,r.memo].filter(Boolean).join(' / '))}</span>`:(r.link?'':'<span class="pv-sub" style="margin:0">—</span>')}</td>
-    </tr>`; }).join(''));
+/* 인플루언서 (ek-admin 브랜드커머스와 같은 구성): 협업 · 인플루언서 · 성과. 실명·연락처·주소·송장번호는 읽지 않음 */
+const COLLAB_TYPES=['시딩','마켓 협업','어필리에이트','공구','유료 광고'];
+const COLLAB_STATES=['후보','제안','진행중','제품발송','업로드대기','업로드완료','정산','종료','미이행'];
+const COL_DONE=['업로드완료','정산','종료','미이행'];
+const colTone=t=>['업로드완료','정산','종료'].includes(t)?'pv-pill--ok':t==='미이행'?'pv-pill--bad':t==='후보'||t==='제안'?'':'pv-pill--warn';
+const igUrl=h=>h?'https://www.instagram.com/'+encodeURIComponent(String(h).replace(/^@/,'')):'';
+const igLink=(h,cls)=>h?`<a class="${cls||'pd-handle'}" href="${esc(igUrl(h))}" target="_blank" rel="noopener">${esc(h)}</a>`:'—';
+const infOK=()=>!SHARE_KEY&&!EMBED;
+function influencerView(){
+  const b=brandOf(UI.brand); const s=lsState(); const seg=['collab','people','perf'].includes(s.infSeg)?s.infSeg:'collab';
+  const c=pxtGet('collabs'); const all=(c&&c.rows)||[]; const today=kstToday(); const ym=UI.ym||today.slice(0,7);
+  const late=r=>!COL_DONE.includes(r.state)&&r.due_date&&r.due_date<today;
+  /* 인플루언서 목록: 협업에 붙은 인플루언서를 핸들로 묶음 */
+  const ppl=new Map(); all.forEach(r=>{ const k=String(r.handle||'').toLowerCase(); if(!k) return; const x=ppl.get(k)||{handle:r.handle,grade:r.grade,followers:r.followers,category:r.category,platform:r.platform,n:0,last:''};
+    x.n++; const d=r.ship_date||String(r.created_time||'').slice(0,10); if(d>x.last) x.last=d; ppl.set(k,x); });
+  const people=[...ppl.values()].sort((x,y)=>String(x.handle).localeCompare(String(y.handle)));
+  const open=all.filter(r=>!COL_DONE.includes(r.state));
+  const msg=pxtMsg(c,'협업');
+  const type=COLLAB_TYPES.includes(s.infType)?s.infType:'all';
+  const st=s.infSt==='all'||COLLAB_STATES.includes(s.infSt)?s.infSt:'open';
+  const q=String(s.infQ||'').trim().toLowerCase();
+  let head='', body='';
+  if(seg==='collab'){
+    const list=all.filter(r=>(type==='all'||r.type===type)&&(st==='all'||(st==='open'?!COL_DONE.includes(r.state):r.state===st))
+      &&(!q||[r.title,r.handle,r.product_name,r.sku].some(v=>String(v||'').toLowerCase().includes(q))))
+      .sort((x,y)=>Number(late(y))-Number(late(x))||String(y.ship_date||y.created_time||'').localeCompare(String(x.ship_date||x.created_time||'')));
+    head=`<div class="pv-seg" id="inf_type"><button class="${type==='all'?'is-on':''}" data-inftype="all">전체<i>${all.length}</i></button>${COLLAB_TYPES.map(t=>`<button class="${type===t?'is-on':''}" data-inftype="${t}">${t}<i>${all.filter(r=>r.type===t).length}</i></button>`).join('')}</div>
+      <select id="inf_st" data-native><option value="open" ${st==='open'?'selected':''}>진행 중만</option><option value="all" ${st==='all'?'selected':''}>상태 전체</option>${COLLAB_STATES.map(t=>`<option ${st===t?'selected':''}>${t}</option>`).join('')}</select>
+      ${pxtSearch('inf_q','핸들·제품 검색',s.infQ)}`;
+    body=msg||(!list.length?`<div class="pv-empty pd-msg">해당하는 협업이 없습니다</div>`:`<div class="pv-tw"><table class="pv-t pv-t--col">
+      <thead><tr><th>인플루언서</th><th>유형</th><th>상태</th><th>제품</th><th>발송</th><th>업로드 마감</th><th>업로드</th><th class="r">비용</th><th class="r">판매 · 정산</th></tr></thead>
+      <tbody>${list.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const lt=late(r);
+        return `<tr>
+        <td class="m-n" data-l="인플루언서">${igLink(r.handle)}<span class="pv-sub">${esc(r.title||'')}</span></td>
+        <td class="m-n" data-l="유형">${esc(r.type||'—')}</td>
+        <td class="m-st"><span class="pv-pill ${colTone(r.state)}">${esc(r.state||'—')}</span></td>
+        <td class="m-item"><div class="pv-item">${p&&p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}<div><b>${esc(r.product_name||(p&&p.name)||'—')}</b><span class="pv-sub">${esc([r.sku,r.qty?won(r.qty)+'개':''].filter(Boolean).join(' · '))}</span></div></div></td>
+        <td class="pv-date m-n" data-l="발송">${esc(r.ship_date||'—')}</td>
+        <td class="pv-date m-n${lt?' pv-bad':''}" data-l="업로드 마감">${esc(r.due_date||'—')}${lt?' 지남':''}</td>
+        <td class="pv-date m-n" data-l="업로드">${/^https?:/.test(r.link||'')?`<a class="pd-link" href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.upload_date||'보기')} ↗</a>`:esc(r.upload_date||'—')}</td>
+        <td class="r m-n" data-l="비용">${r.cost?won(r.cost):'—'}</td>
+        <td class="r m-n" data-l="판매 · 정산">${r.sales?won(r.sales):'—'}${r.settled?`<span class="pv-sub">${won(r.settled)}</span>`:''}${r.fee_rate?`<span class="pv-sub">${r.fee_rate}%</span>`:''}</td></tr>`; }).join('')}</tbody></table></div>`);
+  }
+  else if(seg==='people'){
+    const list=people.filter(x=>!q||[x.handle,x.category].some(v=>String(v||'').toLowerCase().includes(q)));
+    head=pxtSearch('inf_q','핸들·카테고리 검색',s.infQ);
+    const gTone=g=>g==='블랙리스트'?'pv-pill--bad':g==='우수'||g==='공구파트너'?'pv-pill--ok':'';
+    body=msg||(!list.length?`<div class="pv-empty pd-msg">인플루언서가 없습니다</div>`:`<div class="pv-tw"><table class="pv-t pv-t--ppl">
+      <thead><tr><th>핸들</th><th>등급</th><th class="r">팔로워</th><th>카테고리</th><th>플랫폼</th><th class="r">협업</th><th>최근</th></tr></thead>
+      <tbody>${list.map(x=>`<tr>
+        <td class="m-item">${igLink(x.handle)}</td>
+        <td class="m-st">${x.grade?`<span class="pv-pill ${gTone(x.grade)}">${esc(x.grade)}</span>`:'—'}</td>
+        <td class="r m-n" data-l="팔로워">${x.followers?won(x.followers):'—'}</td>
+        <td class="m-n" data-l="카테고리">${esc(x.category||'—')}</td>
+        <td class="m-n" data-l="플랫폼">${esc(x.platform||'—')}</td>
+        <td class="r m-n" data-l="협업">${x.n}</td>
+        <td class="pv-date m-n" data-l="최근">${esc(x.last||'—')}</td></tr>`).join('')}</tbody></table></div>`);
+  }
+  else{
+    const by=key=>{ const m=new Map(); all.forEach(r=>{ const k=key(r)||'—'; const x=m.get(k)||{n:0,up:0,miss:0,cost:0,sales:0,settle:0,qty:0};
+      x.n++; if(['업로드완료','정산','종료'].includes(r.state)) x.up++; if(r.state==='미이행') x.miss++;
+      x.cost+=Number(r.cost||0); x.sales+=Number(r.sales||0); x.settle+=Number(r.settled||0); x.qty+=Number(r.qty||0); m.set(k,x); });
+      return [...m.entries()].sort((a,b2)=>b2[1].sales-a[1].sales||b2[1].n-a[1].n); };
+    const tbl=(title,data,isH)=>`<div class="pd-sec"><div class="pd-sec__hd"><h4>${title}</h4></div><div class="pd-tablewrap"><div class="pv-tw"><table class="pv-t pv-t--perf">
+      <thead><tr><th></th><th class="r">건수</th><th class="r">업로드</th><th class="r">미이행</th><th class="r">제공 수량</th><th class="r">제공비용</th><th class="r">판매액</th><th class="r">정산액</th></tr></thead>
+      <tbody>${data.map(([k,x])=>`<tr><td class="m-item"><b>${isH&&k!=='—'?igLink(k):esc(k)}</b></td><td class="r m-n" data-l="건수">${x.n}</td><td class="r m-n" data-l="업로드">${x.up}<span class="pd-pct">${x.n?Math.round(x.up/x.n*100)+'%':''}</span></td><td class="r m-n" data-l="미이행">${x.miss}</td><td class="r m-n" data-l="제공 수량">${won(x.qty)}</td><td class="r m-n" data-l="제공비용">${won(x.cost)}</td><td class="r m-n" data-l="판매액">${won(x.sales)}</td><td class="r m-n" data-l="정산액">${won(x.settle)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+    body=msg||(!all.length?'<div class="pv-empty pd-msg">협업 기록이 없습니다</div>':`<div class="pd-body">${tbl('유형별',by(r=>r.type))}${tbl('인플루언서별',by(r=>r.handle),true)}</div>`);
+  }
+  const segHtml=[['collab','협업',all.length],['people','인플루언서',people.length],['perf','성과','']].map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-infseg="${k}">${l}${n!==''?`<i>${n}</i>`:''}</button>`).join('');
   return `<section class="pv">
-    ${pxtHd(b,'시딩 · 협업 · 인플루언서에게 보낸 제품과 업로드','col-reload')}
+    <header class="pv-hd">
+      <div><h2>인플루언서</h2><p>${esc(b.name)} 시딩 · 마켓 협업 · 어필리에이트 · 공구</p></div>
+      <div class="pv-actions"><button class="pv-btn" data-act="col-reload">새로고침</button></div>
+    </header>
+    <div class="ux-tabs"><div class="pv-seg" id="inf_seg">${segHtml}</div></div>
     <div class="pv-card pv-list">
-      <div class="pv-list__hd">
-        <div class="pv-seg" id="col_seg">${seg}</div>
-        ${pxtSearch('col_q','인플루언서·제품·SKU 검색',s.colQ)}
-      </div>
-      <div class="pv-kpis">${pxtK('시딩 · 협업',all.length+'건')+pxtK('업로드 대기',wait.length+'건')+pxtK('업로드 완료',done+'건')+pxtK('마감 지남',late+'건')+pxtK('제공비용 · 판매액',`${won(cost)} <small>/ ${won(sales)}</small>`)}</div>
-      ${msg||`<div class="pv-tw"><table class="pv-t pv-t--col">
-        <thead><tr><th>발송일</th><th>인플루언서</th><th>상태</th><th>제품</th><th class="r">수량</th><th>업로드 마감</th><th>업로드일</th><th class="r">제공비용</th><th class="r">판매액</th><th>링크 · 메모</th></tr></thead>
-        <tbody>${body}</tbody></table></div>`}
+      ${head?`<div class="pv-list__hd">${head}</div>`:''}
+      <div class="pv-kpis">${pxtK('진행 중',open.length+'건')+pxtK('업로드 대기',all.filter(r=>r.state==='업로드대기').length+'건')+pxtK('업로드 마감 지남',all.filter(late).length+'건')+pxtK(`${Number(ym.slice(5))}월 발송`,all.filter(r=>String(r.ship_date||'').startsWith(ym)).length+'건')+pxtK('인플루언서',people.length+'명')}</div>
+      ${body}
     </div>
   </section>`;
 }
 function pxtBind(){
   const s=lsState();
   const seg=(attr,key)=>document.querySelectorAll(`[${attr}]`).forEach(el=>el.onclick=()=>{ s[key]=el.getAttribute(attr); saveUI(); render(); });
-  seg('data-devf','devF'); seg('data-colf','colF');
+  seg('data-devseg','devSeg'); seg('data-infseg','infSeg'); seg('data-inftype','infType');
+  const ist=document.getElementById('inf_st'); if(ist) ist.onchange=()=>{ s.infSt=ist.value; saveUI(); render(); };
+  document.querySelectorAll('[data-devopen]').forEach(el=>el.onclick=e=>{ if(e.target.closest('a')) return; devDetail(el.dataset.devopen); });
   const search=(id,key)=>{ const q=document.getElementById(id); if(!q) return;
     q.addEventListener('input',e=>{ s[key]=e.target.value; clearTimeout(pxtBind[id]); pxtBind[id]=setTimeout(()=>{ saveUI(); render(); const n=document.getElementById(id); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }); };
-  search('dev_q','devQ'); search('col_q','colQ');
+  search('dev_q','devQ'); search('inf_q','infQ');
 }
 function lsRefresh(){
   const b=brandOf(UI.brand); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id); const B=lsBody(b.id,s);

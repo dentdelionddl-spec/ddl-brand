@@ -109,11 +109,11 @@ export function startMockApp({ port = 0, refunds = SAMPLE_REFUNDS, daily = SAMPL
           { id: 'd1', brand: 'AUBE', kind: '전략', stage: '준비중', title: '상품전략', memo: '귀걸이\n- 신주 두께도금 + 14k침 or 925침', sort: 1 },
           { id: 'd2', brand: 'AUBE', kind: '기획 라인', stage: '아이디어', title: '솔리드 에센셜 라인', memo: '데일리로 매일 차는 기본 라인.\n가격대 5~9만 원.', sort: 1 },
           { id: 'd3', brand: 'AUBE', kind: '아이디어', stage: '아이디어', title: '얇은 체인 팔찌 (14K)', memo: '목표 15만~18만 원 · 1g 안팎 체인 + 작은 포인트', images: [img, img], ref_url: 'https://example.com/ref', target_price: 160000, sort: 1 },
-          { id: 'd4', brand: 'AUBE', kind: '아이디어', stage: '아이디어', title: '아이디어 10/28', images: [img], sort: 2 },
+          { id: 'd4', brand: 'AUBE', kind: '아이디어', stage: '샘플 진행', title: '14K 스왈진주', images: [img], ek_sample_no: 'S-1203', sort: 2 },
           { id: 'd5', brand: 'AUBE', kind: '업로드', stage: '업로드 완료', title: '아크 귀걸이 - SV', sku: 'AB-001', category: 'EARRING', material: '925 실버', target_price: 99000, upload_date: '2026-11-06' },
           { id: 'd6', brand: 'AUBE', kind: '업로드', stage: '업로드 준비', title: '블리스 스톤 목걸이', sku: 'ZZ-404', category: 'NECKLACE', upload_date: '2026-11-23' },
         ] : [
-          { id: 'c1', brand: 'AUBE', title: '시딩 1', type: '시딩', state: '업로드대기', handle: '@sample_a', grade: 'B', followers: 23400, platform: '인스타그램', sku: 'AB-001', product_name: 'CLASSIC TENNIS BRACELET', qty: 1, due_date: '2026-11-20', ship_date: '2026-11-11' },
+          { id: 'c1', brand: 'AUBE', title: '시딩 1', type: '시딩', state: '업로드대기', handle: '@sample_a', grade: '신규', followers: 23400, platform: '인스타그램', sku: 'AB-001', product_name: 'CLASSIC TENNIS BRACELET', qty: 1, due_date: '2026-11-20', ship_date: '2026-11-11' },
           { id: 'c2', brand: 'AUBE', title: '시딩 2', type: '시딩', state: '업로드완료', handle: '@sample_b', sku: 'AB-002', product_name: 'OCTAGONAL STONE EARRINGS', qty: 1, upload_date: '2026-11-12', link: 'https://example.com/p', result_memo: '저장 많음' },
         ] });
       }
