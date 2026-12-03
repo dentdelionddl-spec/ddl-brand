@@ -2414,6 +2414,26 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pd-card:hover{border-color:#C9CDD8;box-shadow:0 2px 8px rgba(16,20,32,.06)}
 #view .pd-card img{display:block;width:100%;height:96px;object-fit:cover;border-radius:7px;margin-bottom:7px;background:#F1F2F6}
 /* 개발·업로드 카드 (아이디어 → 개발 중 → 업로드 대기 → 업로드 완료) */
+#view .sku-card{padding:16px 18px 18px;margin-bottom:14px}
+#view .sku-card__hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+#view .sku-card__hd b{font-size:14px;font-weight:700;color:var(--pv-ink)}
+#view .sku-card__hd>span{font-size:12px;color:var(--pv-mut)}
+#view .sku-link{all:unset;cursor:pointer;color:var(--pv-ink);font-weight:650;text-decoration:underline;text-underline-offset:2px}
+#view .sku-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#view .sku-m{border:1px solid var(--pv-line);border-radius:12px;padding:14px 16px;background:#fff;min-width:0}
+#view .sku-m__hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#view .sku-m__hd b{font-size:13px;font-weight:700}
+#view .sku-m__goal{font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:#F3F4F8;color:var(--pv-ink2);white-space:nowrap}
+#view .sku-m__goal.is-set{background:#F1FFC2;color:#3D4A00}
+#view .sku-m__n{display:flex;align-items:baseline;gap:4px;margin:10px 0 10px}
+#view .sku-m__n b{font-size:22px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#view .sku-m__n span{font-size:12.5px;color:var(--pv-ink2)}
+#view .sku-m__n em{margin-left:auto;font-style:normal;font-size:12px;font-weight:600;color:var(--pv-mut);font-variant-numeric:tabular-nums}
+#view .sku-m__bar{height:6px;border-radius:999px;background:#F1F2F6;overflow:hidden}
+#view .sku-m__bar i{display:block;height:100%;background:#14161C;border-radius:999px}
+#view .sku-m__ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:11.5px;color:var(--pv-mut);font-variant-numeric:tabular-nums}
+#view .sku-m__set{all:unset;cursor:pointer;font-size:11.5px;font-weight:650;color:var(--pv-ink);white-space:nowrap}
+#view .sku-m__set:hover{text-decoration:underline;text-underline-offset:2px}
 #view .pd-flow{align-items:center}
 #view .pd-flow .pd-arrow{padding:0 4px;font-size:13px;color:var(--pv-mut);line-height:1;user-select:none}
 #view .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px 18px 20px}
@@ -2982,6 +3002,11 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-notes,html body #view .pd-grid{grid-template-columns:1fr}
   html body #view .pd-board{grid-template-columns:repeat(6,78vw);padding:14px 16px}
   html body #view .pd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 16px 18px}
+  html body #view .sku-card{padding:14px 16px 16px}
+  html body #view .sku-grid{grid-template-columns:1fr;gap:8px}
+  html body #view .sku-m{padding:12px 14px}
+  html body #view .sku-m__n{margin:6px 0 8px}
+  html body #view .sku-m__n b{font-size:20px}
   html body #view .pd-tile__bd{padding:10px 12px 12px;gap:4px}
   html body #view .pd-tile__bd b{font-size:13px}
   html body #view .pd-tile__bd>span{font-size:12px}
@@ -6207,6 +6232,39 @@ function pxtDevData(){
   const hit=r=>!q||[r.title,r.sku,r.memo,r.material].some(v=>String(v||'').toLowerCase().includes(q));
   return {s,c,all,hit,ord:(x,y)=>Number(x.sort||0)-Number(y.sort||0)};
 }
+/* 월별 출시 SKU: 고른 달부터 3달. 완료 = 그 달 업로드 완료, 예정 = 그 달 업로드일이 잡힌 미완료. 목표는 브랜드 설정(skuGoals)에 저장 */
+const skuYm=(ym,n)=>{ const [y,m]=ym.split('-').map(Number); const d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); };
+const skuGoal=(b,ym)=>Number(((b&&b.skuGoals)||{})[ym]||0);
+function skuPanel(b,cards){
+  const base=(UI.ym||kstToday().slice(0,7));
+  const ymOf=r=>String(r.upload_date||'').slice(0,7);
+  const noDate=cards.filter(r=>devCat(r)==='ready'&&!r.upload_date).length;
+  const doing=cards.filter(r=>devCat(r)==='doing').length;
+  const can=!SHARE_KEY&&!EMBED;
+  const box=[0,1,2].map(i=>{ const ym=skuYm(base,i);
+    const done=cards.filter(r=>devCat(r)==='done'&&ymOf(r)===ym).length;
+    const plan=cards.filter(r=>devCat(r)!=='done'&&ymOf(r)===ym).length;
+    const total=done+plan, goal=skuGoal(b,ym);
+    const pct=goal?Math.min(100,Math.round(done/goal*100)):total?Math.round(done/total*100):0;
+    return `<div class="sku-m">
+      <div class="sku-m__hd"><b>${Number(ym.slice(5))}월</b><span class="sku-m__goal ${goal?'is-set':''}">${goal?`목표 ${goal}`:'목표 없음'}</span></div>
+      <div class="sku-m__n"><b>${total}</b><span>SKU</span>${goal?`<em>${pct}%</em>`:''}</div>
+      <div class="sku-m__bar"><i style="width:${pct}%"></i></div>
+      <div class="sku-m__ft"><span>완료 ${done} · 예정 ${plan}</span>${can?`<button type="button" class="sku-m__set" data-skugoal="${ym}">목표 설정</button>`:''}</div>
+    </div>`; }).join('');
+  return `<div class="pv-card sku-card">
+    <div class="sku-card__hd"><b>월별 출시 SKU</b><span>예정일 미정 <button type="button" class="sku-link" data-devseg="ready">${noDate}개</button> · 개발 중 ${doing}개</span></div>
+    <div class="sku-grid">${box}</div>
+  </div>`;
+}
+function skuGoalEdit(ym){
+  const b=brandOf(UI.brand); if(!b) return;
+  modal({title:`${Number(ym.slice(5))}월 출시 SKU 목표`, saveLabel:'저장',
+    body:`<label class="f"><span>${esc(b.name)} · ${ym.slice(0,4)}년 ${Number(ym.slice(5))}월 목표 SKU 수 (비우면 목표 없음)</span><input type="text" inputmode="numeric" id="sku_goal" value="${skuGoal(b,ym)||''}" placeholder="예: 10"></label>`,
+    onSave:()=>{ const v=Math.max(0,parseInt(String($('#sku_goal').value).replace(/[^0-9]/g,''),10)||0);
+      b.skuGoals=Object.assign({},b.skuGoals||{}); if(v) b.skuGoals[ym]=v; else delete b.skuGoals[ym];
+      pushBrands(); }});
+}
 function devView(){
   const b=brandOf(UI.brand); const {s,c,all,hit,ord}=pxtDevData();
   const cards=all.filter(r=>['아이디어','업로드'].includes(r.kind||'아이디어'));
@@ -6230,6 +6288,7 @@ function devView(){
       </button>`; }).join('')}</div>`);
   return `<section class="pv">
     ${pxtHd(b,'개발 · 업로드 · 아이디어 → 개발 중 → 업로드 대기 → 업로드 완료','pd-reload')}
+    ${msg?'':skuPanel(b,cards)}
     <div class="pv-card pv-list">
       <div class="pv-list__hd">
         <div class="pv-seg pd-flow" id="dev_seg">${segHtml}</div>
@@ -6363,7 +6422,8 @@ function influencerView(){
 function pxtBind(){
   const s=lsState();
   const seg=(attr,key)=>document.querySelectorAll(`[${attr}]`).forEach(el=>el.onclick=()=>{ s[key]=el.getAttribute(attr); saveUI(); render(); });
-  seg('data-devseg','devSeg'); seg('data-planseg','planSeg'); seg('data-infseg','infSeg'); seg('data-inftype','infType');
+  seg('data-devseg','devSeg'); seg('data-planseg','planSeg');
+  document.querySelectorAll('[data-skugoal]').forEach(el=>el.onclick=()=>skuGoalEdit(el.dataset.skugoal)); seg('data-infseg','infSeg'); seg('data-inftype','infType');
   const ist=document.getElementById('inf_st'); if(ist) ist.onchange=()=>{ s.infSt=ist.value; saveUI(); render(); };
   document.querySelectorAll('[data-devopen]').forEach(el=>el.onclick=e=>{ if(e.target.closest('a')) return; devDetail(el.dataset.devopen); });
   const search=(id,key)=>{ const q=document.getElementById(id); if(!q) return;
