@@ -50,8 +50,8 @@ export default async function handler(req, res) {
     const who = await authorize(req);
     if (who.error) return res.status(who.status).json({ message: who.error });
     const brand = who.scope ? who.brand : brandFromBody(body);
-    const rows = (await loadPerformanceRows()).filter((row) => rowMatchesBrand(row, brand));
-    const log = await loadCollectorLog();
+    const [all, log] = await Promise.all([cachedRows(), loadCollectorLog()]);
+    const rows = all.filter((row) => rowMatchesBrand(row, brand));
     const stamp = collectionStamp(rows, log);
     const summary = summarizePerformance(rows);
     return reply(req, res, 200, {
@@ -71,6 +71,19 @@ export default async function handler(req, res) {
   } catch (e) {
     return res.status(e.status || 500).json({ message: e.message || String(e) });
   }
+}
+
+/* 같은 서버 인스턴스에서 30초 안에 다시 오면(다른 브랜드·새로고침) 표를 다시 읽지 않음 */
+let ROWS_CACHE = { at: 0, rows: null, job: null };
+async function cachedRows() {
+  if (process.env.NODE_TEST_CONTEXT) return loadPerformanceRows(); /* 테스트는 매번 가짜 응답이 달라서 캐시 안 씀 */
+  if (ROWS_CACHE.rows && Date.now() - ROWS_CACHE.at < 30_000) return ROWS_CACHE.rows;
+  if (!ROWS_CACHE.job) {
+    ROWS_CACHE.job = loadPerformanceRows()
+      .then((rows) => { ROWS_CACHE = { at: Date.now(), rows, job: null }; return rows; })
+      .catch((e) => { ROWS_CACHE.job = null; throw e; });
+  }
+  return ROWS_CACHE.job;
 }
 
 function brandFromBody(body) {

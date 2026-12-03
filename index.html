@@ -4922,7 +4922,8 @@ async function apiPerf(brand){
   return json;
 }
 function scheduleThreadsPerformance(){
-  if(UI.tab!=='plans' || (UI.planTab||'plan')!=='stat') return;
+  /* 콘텐츠 탭에 들어오면 하위 탭과 관계없이 미리 받아 둠 → 분석을 누를 때 기다리지 않게 */
+  if(UI.tab!=='plans') return;
   const b=brandOf(UI.brand); if(!b) return;
   const hit=TP.cache[b.id];
   if(hit && Date.now()-hit.at<(hit.error?15000:60000)) return;
