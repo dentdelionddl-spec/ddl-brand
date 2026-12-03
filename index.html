@@ -3118,6 +3118,37 @@ html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-
 html body input.dd-in,html body .modal .f input.dd-in:not([type=checkbox]):not([type=file]),html body #view input.dd-in:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-right:32px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2346484f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:10px 6px !important}
 html body input.dd-in[aria-expanded="true"],html body .modal .f input.dd-in[aria-expanded="true"]:not([type=checkbox]){box-shadow:0 0 0 1px var(--accent) inset,0 0 0 3px var(--accent-bg) !important}
 
+/* 모바일 메인 메뉴: 하단 탭 대신 햄버거 → 왼쪽에서 열리는 메뉴 (PC 사이드 메뉴와 같은 항목) */
+html body .m{padding-bottom:0 !important}
+html body .m .mmain{padding-bottom:96px !important}
+html body .m .mfab{bottom:calc(20px + env(safe-area-inset-bottom)) !important}
+.mburger{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-10px;padding:0;border:0;background:transparent;color:var(--ink);cursor:pointer;border-radius:10px}
+.mburger svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mburger:active{background:rgba(17,18,20,.06)}
+.mdrawer{position:fixed;inset:0;z-index:300;pointer-events:none}
+.mdrawer.is-open{pointer-events:auto}
+.mdr__ov{position:absolute;inset:0;background:rgba(20,22,28,.32);opacity:0;transition:opacity .2s}
+.mdrawer.is-open .mdr__ov{opacity:1}
+.mdr{position:absolute;top:0;bottom:0;left:0;width:min(84vw,300px);background:#F6F7F9;box-shadow:12px 0 40px -18px rgba(20,22,28,.45);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .22s ease;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.mdrawer.is-open .mdr{transform:none}
+.mdr__hd{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 8px 0 20px;flex:0 0 auto}
+.mdr__hd img{height:16px;filter:brightness(0)}
+.mdr__x{width:44px;height:44px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2);border-radius:10px}
+.mdr__x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mdr__body{flex:1 1 auto;overflow-y:auto;padding:4px 10px 12px}
+.mdr__ft{flex:0 0 auto;border-top:1px solid var(--line);padding:8px 10px 10px}
+.mdr__i{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--ink2);font:500 14px var(--sans);text-align:left;cursor:pointer}
+.mdr__i svg{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mdr__i[aria-current="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,20,32,.06)}
+.mdr__i:active{background:rgba(17,18,20,.05)}
+.mdr__l{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdr__m{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.mdr__m--n{min-width:22px;height:20px;padding:0 6px;border-radius:999px;background:var(--neon);color:var(--neon-ink);font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.mdr__sub{padding-left:20px}
+.mdr__sub .mdr__i{height:42px}
+.mdr__dot{width:20px;flex:0 0 auto}
+.mdr__grp{margin-top:6px}
+
 /* 드롭다운 통일: 버튼·펼친 목록 모두 같은 글꼴·크기·굵기 (PC 13px, 모바일 14px, 보통 굵기) */
 html body .dd:not(.dd--m),html body .dd--f{font-family:var(--sans) !important;font-size:13px !important;font-weight:500 !important;letter-spacing:normal !important}
 html body .ddpop button,html body .ddpop button[aria-selected="true"]{font-family:var(--sans) !important;font-size:13px !important;font-weight:500 !important;letter-spacing:normal !important;height:36px}
@@ -4163,6 +4194,31 @@ function mBrandsView(){
       <div class="mb__s"><span>할 일 <b>${ts.length}</b></span><span>지연 <b class="${late?'is-bad':''}">${late}</b></span><span>이번 달 콘텐츠 <b>${cn}</b></span><span>매출 <b>${goal?Math.round(actual/goal*100)+'%':'—'}</b></span></div>
       <i>${MI.next}</i></button>`; }).join('')}</div></section>`;
 }
+function mDrawer(tab){
+  const cur=v=> v==='tasks'||v==='cal'||v==='set' ? tab===v : (tab==='brands' && UI.mBrand===v);
+  const item=(v,label,icon,meta='',neon=false)=>`<button class="mdr__i" data-mgo="${v}" aria-current="${cur(v)}">${icon||'<i class="mdr__dot"></i>'}<span class="mdr__l">${esc(label)}</span>${meta?`<span class="mdr__m ${neon?'mdr__m--n':''}">${esc(meta)}</span>`:''}</button>`;
+  const ddl=brandOf('ddl')&&!brandOf('ddl').hidden;
+  const list=DB.brands.filter(br=>!br.hidden && br.id!=='ddl');
+  const open=DB.tasks.filter(t=>!t.done&&brandOf(t.brandId)&&!brandOf(t.brandId).hidden).length;
+  const acct=GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택');
+  return `<div class="mdrawer" aria-hidden="true">
+    <div class="mdr__ov" data-mclose></div>
+    <nav class="mdr" aria-label="메뉴">
+      <div class="mdr__hd"><img src="${LOGO_SRC}" alt="DDL"><button class="mdr__x" data-mclose aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="mdr__body">
+        ${ddl?item('ddl','DDL',ICON.home):''}
+        ${item('tasks','업무',ICON.check,String(open),true)}
+        ${item('cal','캘린더',ICON.cal)}
+        <button class="mdr__i mdr__grp" data-mgo="brands" aria-current="${tab==='brands'&&!UI.mBrand}">${ICON.tag}<span class="mdr__l">브랜드</span></button>
+        <div class="mdr__sub">${list.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>
+      </div>
+      <div class="mdr__ft">
+        <button class="mdr__i" data-act="me">${ICON.user}<span class="mdr__l">${esc(acct)}</span></button>
+        ${item('set','설정',ICON.gear)}
+      </div>
+    </nav>
+  </div>`;
+}
 function renderMobile(){
   const tab=UI.mTab||'tasks';
   const key='m|'+tab+'|'+(UI.mBrand||'')+'|'+UI.tab; const mm=document.querySelector('.mmain'); const keepY=(window.__mKey===key&&mm)?mm.scrollTop:0; window.__mKey=key;
@@ -4181,16 +4237,29 @@ function renderMobile(){
   const nav=(k,l)=>`<button class="mnav__i" data-mtab="${k}" aria-current="${tab===k}">${MI[k]}<span>${l}</span></button>`;
   $('#app').innerHTML=`<div class="m">
     <header class="mtop">
-      <div class="mtop__l">${detail&&!shared?`<button class="mback" data-mback aria-label="브랜드 목록">${MI.back}</button>`:`<img class="mtop__logo" src="${LOGO_SRC}" alt="DDL">`}</div>
+      <div class="mtop__l"><button class="mburger" data-mmenu aria-label="메뉴 열기" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
       <b class="mtop__t">${esc(title)}</b>
       <div class="mtop__r">${shared?'':`<button class="mtop__me ${me?'has-name':''}" data-act="me" aria-label="내 이름">${me?esc(me.slice(-2)):MI_ME}</button>`}</div>
     </header>
     <main id="view" class="mmain">${body}</main>
     ${fab}
-    ${shared?'':`<nav class="mnav">${nav('tasks','업무')}${nav('cal','캘린더')}${nav('brands','브랜드')}${nav('set','설정')}</nav>`}
+    ${mDrawer(tab)}
   </div>`;
   bind();
   document.querySelectorAll('[data-mtab]').forEach(el=>el.onclick=()=>{ UI.mTab=el.dataset.mtab; if(UI.mTab!=='brands') UI.mBrand=''; saveUI(); render(); });
+  /* 햄버거 메뉴: PC 사이드 메뉴와 같은 항목 */
+  const drawer=document.querySelector('.mdrawer'), burger=document.querySelector('[data-mmenu]');
+  const setDrawer=open=>{ if(!drawer) return; drawer.classList.toggle('is-open',open); drawer.setAttribute('aria-hidden',String(!open)); if(burger) burger.setAttribute('aria-expanded',String(open)); };
+  if(burger) burger.onclick=()=>setDrawer(true);
+  document.querySelectorAll('[data-mclose]').forEach(el=>el.onclick=()=>setDrawer(false));
+  document.querySelectorAll('[data-mgo]').forEach(el=>el.onclick=()=>{
+    const v=el.dataset.mgo;
+    if(v==='tasks'||v==='cal'||v==='set'){ UI.mTab=v; UI.mBrand=''; }
+    else if(v==='brands'){ UI.mTab='brands'; UI.mBrand=''; }
+    else if(brandOf(v)){ UI.mTab='brands'; UI.mBrand=v; UI.brand=v; }
+    saveUI(); render();
+  });
+  document.querySelectorAll('.mdrawer [data-act="me"]').forEach(el=>el.addEventListener('click',()=>setDrawer(false)));
   document.querySelectorAll('[data-mfilter]').forEach(el=>el.onclick=()=>{ UI.mFilter=el.dataset.mfilter; saveUI(); render(); });
   document.querySelectorAll('[data-msel]').forEach(el=>el.onclick=()=>{ UI.mCalSel=el.dataset.msel; UI.ym=UI.mCalSel.slice(0,7); saveUI(); render(); });
   document.querySelectorAll('[data-mcaltoggle]').forEach(el=>el.onclick=()=>{ UI.mCalOpen=!UI.mCalOpen; saveUI(); render(); });
