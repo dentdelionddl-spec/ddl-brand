@@ -3159,6 +3159,8 @@ html body .m .mtop{position:absolute !important;top:calc(10px + env(safe-area-in
 html body .m .mtop::after{display:none !important}
 html body .m .mtop .mburger{margin-left:-8px}
 html body .m .mtop__logo{height:18px;width:auto;display:block;justify-self:center;filter:brightness(0)}
+html body .m .mtop__r{min-width:0;justify-content:flex-end}
+html body .m .mtop__r .mtop__t{flex:none;max-width:none;font-size:15px;font-weight:700;letter-spacing:-.01em;text-align:right;white-space:nowrap;color:var(--ink)}
 html body .m .mmain{padding-top:calc(76px + env(safe-area-inset-top)) !important}
 .mdr .snav__i:active{background:rgba(255,255,255,.55)}
 .mdr .snav__i[aria-current="true"]{background:#FEFEFE;color:var(--ink);font-weight:650;box-shadow:0 1px 0 #fff inset,0 6px 14px -10px rgba(0,0,0,.25)}
@@ -4266,7 +4268,7 @@ function renderMobile(){
     <header class="mtop">
       <div class="mtop__l"><button class="mburger" data-mmenu aria-label="메뉴 열기" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
       <img class="mtop__logo" src="${LOGO_SRC}" alt="DDL">
-      <div class="mtop__r"></div>
+      <div class="mtop__r"><b class="mtop__t">${esc(title)}</b></div>
     </header>
     <main id="view" class="mmain">${body}</main>
     ${fab}
