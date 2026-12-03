@@ -11,7 +11,6 @@
 //   SUPABASE_JWT_SECRET   실시간 구독용 짧은 JWT. 없으면 8초 폴링
 //   SUPABASE_ANON_KEY     브라우저 Realtime 연결용 공개 키. 서비스 롤이 아님
 
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { realtimeToken, requireConfig, authHeaders, restAll } from '../lib/supabase.js';
 import {
@@ -260,15 +259,12 @@ export async function authorize(req) {
     if (!m) return { status: 403, error: `등록되지 않은 구글 계정입니다 (${email}). 설정에서 계정을 추가해 달라고 요청하세요` };
     return { admin: true, via: 'google', email, member: m.name || '' };
   }
-  const share = header(req, 'x-share-key');
+  /* 공유 링크 기능은 없앰: X-Share-Key 로는 아무것도 읽을 수 없음 */
+  if (header(req, 'x-share-key')) return { status: 401, error: '공유 링크 기능이 종료됐습니다. 팀원 구글 계정으로 로그인해 주세요' };
   const embed = header(req, 'x-embed-brand').toLowerCase();
-  if (!share && !embed) return { status: 401, error: '팀원 구글 계정으로 로그인해 주세요' };
+  if (!embed) return { status: 401, error: '팀원 구글 계정으로 로그인해 주세요' };
 
   const brands = await loadBrands();
-  if (share) {
-    const b = brands.find((x) => x.shareKey && sameSecret(share, x.shareKey));
-    return b ? { scope: 'share', brand: b } : { status: 401, error: '공유가 해제됐거나 주소가 바뀌었습니다' };
-  }
   const n = normName(embed);
   const b = brands.find((x) => String(x.id).toLowerCase() === embed || normName(x.name) === n);
   return b ? { scope: 'embed', brand: b } : { status: 403, error: '없는 브랜드입니다' };
@@ -316,10 +312,6 @@ function scopeRows(who, name, rows) {
 function header(req, name) {
   const v = String(Array.isArray(req.headers[name]) ? req.headers[name][0] : req.headers[name] || '').trim();
   try { return decodeURIComponent(v); } catch { return v; }
-}
-function sameSecret(a, b) {
-  const h = (s) => createHash('sha256').update(String(s).normalize('NFC').trim()).digest();
-  return timingSafeEqual(h(a), h(b));
 }
 const normName = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[\s\-_.()（）]/g, '');
 /* 화면 브랜드 이름 → EK가 보내는 브랜드 키 (DDL ek_read.brand_key 와 같은 규칙) */

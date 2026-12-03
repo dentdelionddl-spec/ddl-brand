@@ -3483,7 +3483,8 @@ function ymLabelShort(ym){ const [y,m]=ym.split('-'); return `${String(y).slice(
    RENDER
    ========================================================= */
 /* 공유 링크 (?s=키): 한 브랜드만 보는 부분 미러링 — 같은 코드·같은 데이터라 대시보드를 고치면 그대로 반영 */
-const SHARE_KEY=(new URLSearchParams(location.search).get('s')||'').trim();
+/* 공유 링크 기능은 없앰(2026-12-04). ?s= 주소로 열어도 일반 화면(로그인)으로 열림 */
+const SHARE_KEY='';
 const shareBrand=()=> SHARE_KEY ? (DB.brands.find(b=>b.shareKey===SHARE_KEY)||null) : null;
 const EMBED=(()=>{ const q=new URLSearchParams(location.search); if(!q.get('embed')) return null;
   return { brand:(q.get('brand')||'').toLowerCase(), view:(q.get('view')||'calendar'), only:(q.get('only')||''), ro:!!q.get('readonly') }; })();
@@ -4339,17 +4340,6 @@ function taskBoard(bid){
   </div>`;
 }
 
-/* 브랜드 공유 링크 만들기·복사 (키는 브랜드 설정에 저장되어 노션과 동기화) */
-async function shareBrandLink(){
-  const b=brandOf(UI.brand); if(!b) return;
-  if(!b.shareKey){ b.shareKey=(uid()+uid()+uid()).replace(/[^a-z0-9]/gi,'').slice(0,20); save(); await pushBrands(); }
-  const url=location.origin+location.pathname+'?s='+b.shareKey;
-  let ok=false;
-  try{ await navigator.clipboard.writeText(url); ok=true; }catch(e){}
-  if(!ok){ const t=document.createElement('textarea'); t.value=url; document.body.appendChild(t); t.select(); try{ ok=document.execCommand('copy'); }catch(e){} t.remove(); }
-  if(ok) toast(`${b.name} 공유 링크를 복사했어요`,2600);
-  else modal({title:'공유 링크', footer:false, body:`<label class="f"><span>아래 주소를 복사해서 보내세요</span><input type="text" value="${esc(url)}" readonly onclick="this.select()"></label>`});
-}
 
 /* ---------- 업무 (전체 브랜드) ---------- */
 function taskState(t){
@@ -7752,7 +7742,6 @@ function bindThreadsPerformance(){
 
 function act(a){
   if(a==='me') return meModal();
-  if(a==='share') return shareBrandLink();
   if(a==='mine'){ if(!DB.settings.me) return meModal(); UI.mine=!myFilter(); saveUI(); render(); return; }
   if(a==='nav-brands'){ const sub=document.querySelector('.snav__sub'); UI.navBrands=!!(sub&&sub.hidden); saveUI(); render(); return; }
   if(a==='go-summary'){ UI.tab='calendar'; saveUI(); render(); return; }

@@ -191,7 +191,7 @@ test('missing jwt secret falls back instead of minting a service token', async (
   assert.equal(res.body.token, undefined);
 });
 
-test('share link can read only its brand and cannot write', async () => {
+test('share link feature is removed: a share key can neither read nor write', async () => {
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
     resetAuthCache();
@@ -211,9 +211,8 @@ test('share link can read only its brand and cannot write', async () => {
   };
   const read = resMock();
   await handler(req({ action: 'query', database_id: TABLES.contents.id }, { 'x-share-key': 'share-key' }), read);
-  assert.equal(read.statusCode, 200);
-  assert.equal(read.body.results.length, 1);
-  assert.equal(read.body.results[0].properties['브랜드'].select.name, 'VIVICATE');
+  assert.equal(read.statusCode, 401);
+  assert.equal(read.body.results, undefined);
   const write = resMock();
   await handler(req({ action: 'create', database_id: TABLES.contents.id, properties: {} }, { 'x-share-key': 'share-key' }), write);
   assert.equal(write.statusCode, 401);

@@ -252,7 +252,7 @@ test('read endpoint uses the team Google login, filters a brand, and falls back 
   assert.equal(JSON.stringify(res.body).includes('notion'), false);
 });
 
-test('share link only receives that brand, and a collector log wins the stamp', async () => {
+test('embedded brand only receives that brand, and a collector log wins the stamp', async () => {
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'sb_secret_test';
     resetAuthCache();
@@ -285,7 +285,7 @@ test('share link only receives that brand, and a collector log wins the stamp', 
   res.end = (buf) => { sent = buf; return res; };
   await handler({
     method: 'POST',
-    headers: { 'x-share-key': 'share-secret', 'accept-encoding': 'gzip' },
+    headers: { 'x-embed-brand': 'factory', 'accept-encoding': 'gzip' },
     body: { brandId: 'aube' },
   }, res);
   assert.equal(res.headers['Content-Encoding'], 'gzip');
@@ -294,6 +294,9 @@ test('share link only receives that brand, and a collector log wins the stamp', 
   assert.equal(body.rows[0].brand, '공장(용저우)');
   assert.equal(body.collectedAtSource, 'log');
   assert.equal(body.collector.lastSuccess.job, 'archive');
+  const denied = resMock();
+  await handler({ method: 'POST', headers: { 'x-share-key': 'share-secret' }, body: {} }, denied);
+  assert.equal(denied.statusCode, 401);
 });
 
 test('collector keeps arikiv off, refreshes tokens before 14 days, and writes posts without publishing', async () => {
