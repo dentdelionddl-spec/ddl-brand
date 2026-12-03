@@ -4033,7 +4033,7 @@ function mBrandsView(){
   const ym=TODAY.slice(0,7);
   if(UI.mBrand && brandOf(UI.mBrand)){
     const b=brandOf(UI.mBrand); UI.brand=b.id;
-    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['ads','광고'],['sales','매출'],['products','제품'],...(infOK()?[['influencer','인플루언서']]:[])];
+    const tabs=[['calendar','캘린더'],['tasks','업무'],['plans','콘텐츠'],['kpi','KPI'],['ads','광고'],['sales','매출'],['products','제품'],...(infOK()?[['influencer','인플']]:[])];
     if(!tabs.some(([k])=>k===UI.tab)) UI.tab='calendar';
     let inner='';
     if(UI.tab==='calendar'){ return mCalView(b.id).replace('<section class="mv">',`<section class="mv">${mSeg(tabs.map(([k,l])=>[k,l]),UI.tab,'data-mbtab')}`); }
