@@ -3127,6 +3127,7 @@ html body .m .mfab{bottom:calc(20px + env(safe-area-inset-bottom)) !important}
 .mburger:active{background:rgba(17,18,20,.06)}
 .mdrawer{position:fixed;inset:0;z-index:300;pointer-events:none}
 .mdrawer.is-open{pointer-events:auto}
+.mdrawer.no-anim .mdr,.mdrawer.no-anim .mdr__ov{transition:none}
 .mdr__ov{position:absolute;inset:0;background:rgba(20,22,28,.32);opacity:0;transition:opacity .2s}
 .mdrawer.is-open .mdr__ov{opacity:1}
 .mdr{position:absolute;top:0;bottom:0;left:0;width:min(84vw,300px);background:#F6F7F9;box-shadow:12px 0 40px -18px rgba(20,22,28,.45);display:flex;flex-direction:column;transform:translateX(-102%);transition:transform .22s ease;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -4201,7 +4202,8 @@ function mDrawer(tab){
   const list=DB.brands.filter(br=>!br.hidden && br.id!=='ddl');
   const open=DB.tasks.filter(t=>!t.done&&brandOf(t.brandId)&&!brandOf(t.brandId).hidden).length;
   const acct=GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택');
-  return `<div class="mdrawer" aria-hidden="true">
+  const op=!!window.__mDrawerOpen;
+  return `<div class="mdrawer ${op?'is-open no-anim':''}" aria-hidden="${!op}">
     <div class="mdr__ov" data-mclose></div>
     <nav class="mdr" aria-label="메뉴">
       <div class="mdr__hd"><img src="${LOGO_SRC}" alt="DDL"><button class="mdr__x" data-mclose aria-label="메뉴 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -4249,11 +4251,11 @@ function renderMobile(){
   document.querySelectorAll('[data-mtab]').forEach(el=>el.onclick=()=>{ UI.mTab=el.dataset.mtab; if(UI.mTab!=='brands') UI.mBrand=''; saveUI(); render(); });
   /* 햄버거 메뉴: PC 사이드 메뉴와 같은 항목 */
   const drawer=document.querySelector('.mdrawer'), burger=document.querySelector('[data-mmenu]');
-  const setDrawer=open=>{ if(!drawer) return; drawer.classList.toggle('is-open',open); drawer.setAttribute('aria-hidden',String(!open)); if(burger) burger.setAttribute('aria-expanded',String(open)); };
-  if(burger) burger.onclick=()=>setDrawer(true);
+  const setDrawer=open=>{ window.__mDrawerOpen=open; if(!drawer) return; drawer.classList.remove('no-anim'); drawer.classList.toggle('is-open',open); drawer.setAttribute('aria-hidden',String(!open)); if(burger) burger.setAttribute('aria-expanded',String(open)); };
+  if(burger){ burger.onclick=()=>setDrawer(true); burger.setAttribute('aria-expanded',String(!!window.__mDrawerOpen)); }
   document.querySelectorAll('[data-mclose]').forEach(el=>el.onclick=()=>setDrawer(false));
   document.querySelectorAll('[data-mgo]').forEach(el=>el.onclick=()=>{
-    const v=el.dataset.mgo;
+    const v=el.dataset.mgo; window.__mDrawerOpen=false;
     if(v==='tasks'||v==='cal'||v==='set'){ UI.mTab=v; UI.mBrand=''; }
     else if(v==='brands'){ UI.mTab='brands'; UI.mBrand=''; }
     else if(brandOf(v)){ UI.mTab='brands'; UI.mBrand=v; UI.brand=v; }
