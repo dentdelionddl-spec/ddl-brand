@@ -2952,7 +2952,9 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pv-t td.m-n .pv-pct{position:static;display:inline;margin-left:4px;font-size:11px;line-height:18px}
   html body #view .pv-t td.m-st{position:absolute;right:16px;top:14px}
   html body #view .pv-t td.m-edit{display:none !important}
-  html body #view .pv-t--pd td.m-item,html body #view .pv-t--col td.m-item{order:-1}
+  html body #view .pv-t--pd td.m-item,html body #view .pv-t--col td.m-item,html body #view .pv-t--inb td.m-item{order:-1}
+  html body #view .pv-t--inb td.m-n{height:auto !important;min-height:0 !important}
+  html body #view .pv-t--inb td.m-n .pv-sub{display:block;margin:2px 0 0 !important;overflow:hidden;text-overflow:ellipsis}
   html body #view .pv-t--col td.m-n .pv-sub{display:block;margin-left:0}
   html body #view .pd-tablewrap{margin:0 -20px -18px}
   html body #view .pd-sec{padding:16px}
@@ -6084,16 +6086,16 @@ function inboundView(){
     : !rows.length?`<tr><td colspan="9"><div class="pv-empty">${all.length?'조건에 맞는 입고 일정이 없습니다':'아직 EK INT에서 받은 입고 일정이 없습니다'}</div></td></tr>`
     : rows.map(r=>{ const lateCls=!inbDone(r)&&r.expected_date&&r.expected_date<today?' pv-bad':'';
       return `<tr>
-      <td class="pv-date"><b class="${lateCls}">${esc(r.expected_date||'미정')}</b>${r.expected_date&&!inbDone(r)?`<span class="pv-sub${lateCls}">${dday(r.expected_date)}</span>`:''}</td>
-      <td class="pv-code">${esc(r.order_no||'—')}<span class="pv-sub">발주 ${esc(md(r.order_date)||'—')}</span></td>
-      <td>${stPill(r)}</td>
-      <td><div class="pv-item">${r.image_url?`<img src="${esc(r.image_url)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}
+      <td class="pv-date m-n" data-l="입고 예정"><b class="${lateCls}">${esc(r.expected_date||'미정')}</b>${r.expected_date&&!inbDone(r)?`<span class="pv-sub${lateCls}">${dday(r.expected_date)}</span>`:''}</td>
+      <td class="pv-code m-n" data-l="발주번호">${esc(r.order_no||'—')}<span class="pv-sub">발주 ${esc(md(r.order_date)||'—')}</span></td>
+      <td class="m-st">${stPill(r)}</td>
+      <td class="m-item"><div class="pv-item">${r.image_url?`<img src="${esc(r.image_url)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}
         <div><b>${esc(r.item_name||'—')}</b>${r.material||r.plating?`<span class="pv-sub">${esc([r.material,r.plating].filter(Boolean).join(' · '))}</span>`:''}</div></div></td>
-      <td class="pv-code">${esc(r.item_code||'—')}</td>
-      <td class="r"><b>${r.qty!=null?won(r.qty):'—'}</b>${r.qty_text&&String(r.qty_text)!==String(r.qty)?`<span class="pv-sub">${esc(r.qty_text)}</span>`:''}</td>
-      <td class="r">${r.ddl_page_id?won(r.ddl_stock):'<span class="pv-sub" style="margin:0">제품 연결 안 됨</span>'}</td>
-      <td class="pv-date">${esc(r.factory_ship_date||'—')}</td>
-      <td class="pv-date">${esc(r.completed_at?String(r.completed_at).slice(0,10):'—')}</td>
+      <td class="pv-code m-n" data-l="품목코드">${esc(r.item_code||'—')}</td>
+      <td class="r m-n" data-l="수량"><b>${r.qty!=null?won(r.qty):'—'}</b>${r.qty_text&&String(r.qty_text)!==String(r.qty)?`<span class="pv-sub">${esc(r.qty_text)}</span>`:''}</td>
+      <td class="r m-n" data-l="현재고">${r.ddl_page_id?won(r.ddl_stock):'<span class="pv-sub" style="margin:0">제품 연결 안 됨</span>'}</td>
+      <td class="pv-date m-n" data-l="공장 출고">${esc(r.factory_ship_date||'—')}</td>
+      <td class="pv-date m-n" data-l="완료일">${esc(r.completed_at?String(r.completed_at).slice(0,10):'—')}</td>
     </tr>`; }).join('');
   const syncAt=all.reduce((m,r)=>r.synced_at>m?r.synced_at:m,'');
   return `<section class="pv">
