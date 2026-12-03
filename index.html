@@ -2985,10 +2985,9 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-tile__bd{padding:10px 12px 12px;gap:4px}
   html body #view .pd-tile__bd b{font-size:13px}
   html body #view .pd-tile__bd>span{font-size:12px}
-  html body #view .pd-flow{display:flex !important;width:100%;max-width:100%;box-sizing:border-box}
-  html body #view .pd-flow .pd-arrow{display:none}
-  html body #view .pd-flow button{flex:1 1 0;min-width:0;padding:0 4px !important;font-size:12px !important;text-align:center}
-  html body #view .pd-flow button i{margin-left:3px !important;font-size:11px !important}
+  html body #view .pd-flow{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;width:100%;max-width:100%;box-sizing:border-box}
+  html body #view .pd-flow .pd-arrow{display:none !important}
+  html body #view .pd-flow button{min-width:0;width:100%;padding:0 6px !important;text-align:center}
   html body #view .pd-notes{padding:14px 16px}
 }
 @media (max-width:340px){html body #view .pv-t--inb tr{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
