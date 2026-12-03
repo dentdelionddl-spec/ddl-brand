@@ -2413,6 +2413,20 @@ html body .m .mv > .mday__hd{margin-top:14px !important}
 #view .pd-card{all:unset;box-sizing:border-box;display:block;width:100%;background:#fff;border:1px solid var(--pv-line);border-radius:10px;padding:8px;cursor:pointer;transition:border-color .12s,box-shadow .12s}
 #view .pd-card:hover{border-color:#C9CDD8;box-shadow:0 2px 8px rgba(16,20,32,.06)}
 #view .pd-card img{display:block;width:100%;height:96px;object-fit:cover;border-radius:7px;margin-bottom:7px;background:#F1F2F6}
+/* 개발·업로드 카드 (아이디어 → 개발 중 → 업로드 대기 → 업로드 완료) */
+#view .pd-flow{align-items:center}
+#view .pd-flow .pd-arrow{padding:0 4px;font-size:13px;color:var(--pv-mut);line-height:1;user-select:none}
+#view .pd-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:14px;padding:16px 18px 20px}
+#view .pd-tile{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;background:#fff;border:1px solid var(--pv-line);border-radius:12px;overflow:hidden;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+#view .pd-tile:hover{border-color:#C9CDD8;box-shadow:0 4px 14px rgba(16,20,32,.07)}
+#view .pd-tile__img{position:relative;display:block;aspect-ratio:1/1;background:#F3F4F7}
+#view .pd-tile__img img{display:block;width:100%;height:100%;object-fit:cover}
+#view .pd-tile__tag{position:absolute;left:8px;top:8px;font-style:normal;font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:rgba(20,22,28,.72);color:#fff}
+#view .pd-tile__bd{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;min-width:0}
+#view .pd-tile__bd b{font-size:13.5px;font-weight:650;line-height:1.35;color:var(--pv-ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .pd-tile__bd>span{font-size:12.5px;line-height:1.4;color:var(--pv-ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .pd-tile__bd>span.is-ph{color:var(--pv-mut)}
+#view .pd-tile__bd .pd-tile__meta{font-size:11.5px;color:var(--pv-mut);font-variant-numeric:tabular-nums}
 #view .pd-card b{display:block;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--pv-ink)}
 #view .pd-card p{margin:3px 0 0;font-size:11.5px;line-height:1.45;color:var(--pv-mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #view .pd-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
@@ -2967,6 +2981,12 @@ html:root body .mlist.is-sorting .mc:not(.is-lift){transition:transform .2s cubi
   html body #view .pd-sec{padding:16px}
   html body #view .pd-notes,html body #view .pd-grid{grid-template-columns:1fr}
   html body #view .pd-board{grid-template-columns:repeat(6,78vw);padding:14px 16px}
+  html body #view .pd-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 16px 18px}
+  html body #view .pd-tile__bd{padding:10px 12px 12px;gap:4px}
+  html body #view .pd-tile__bd b{font-size:13px}
+  html body #view .pd-tile__bd>span{font-size:12px}
+  html body #view .pd-flow{overflow-x:auto;max-width:100%;scrollbar-width:none}
+  html body #view .pd-flow .pd-arrow{padding:0 1px}
   html body #view .pd-notes{padding:14px 16px}
 }
 @media (max-width:340px){html body #view .pv-t--inb tr{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
@@ -5993,12 +6013,13 @@ function lsSeg(bid,s){
 }
 /* 제품 > 하위 탭 (라인시트 · 입고 일정). 입고 일정은 팀원 로그인에서만 (공유·임베드 링크에는 없음) */
 const pvSubOK=()=>!SHARE_KEY&&!EMBED;
-const PV_SUBS=[['ls','라인시트'],['inbound','발주·입고'],['dev','상품 개발·업로드']];
+const PV_SUBS=[['ls','라인시트'],['inbound','발주·입고'],['dev','개발·업로드'],['plan','기획']];
 const pvSub=()=>{ const v=lsState().sub; return pvSubOK()&&PV_SUBS.some(([k])=>k===v)?v:'ls'; };
 const pvSubSeg=()=>pvSubOK()?`<div class="ux-tabs"><div class="pv-seg" id="pv_sub">${PV_SUBS.map(([k,l])=>`<button class="${pvSub()===k?'is-on':''}" data-pvsub="${k}">${l}</button>`).join('')}</div></div>`:'';
 function productsView(){
   if(pvSub()==='inbound') return inboundView();
   if(pvSub()==='dev') return devView();
+  if(pvSub()==='plan') return planView();
   const b=brandOf(UI.brand); const all=productsOf(b.id); const s=lsCond(lsState(),b.id); s.app=lsApparel(b.id);
   const cnt=k=>all.filter(p=>(p.kind||'기타')===k).length; const kinds=lsKinds(b.id,s.app);
   const years=[...new Set(all.map(p=>lsQ(p).y).filter(Boolean))].sort();
@@ -6144,7 +6165,7 @@ async function pxtLoad(action, name, force){
   try{ const j=await api({action,brand:name}); c.rows=j.results||[]; c.err=j.error||''; c.missing=!!j.missing; }
   catch(e){ c.err=e.message||String(e); }
   c.loading=false; c.at=Date.now();
-  if((action==='productdev'?UI.tab==='products'&&pvSub()==='dev':UI.tab==='influencer')&&brandOf(UI.brand).name===name) render();
+  if((action==='productdev'?UI.tab==='products'&&['dev','plan'].includes(pvSub()):UI.tab==='influencer')&&brandOf(UI.brand).name===name) render();
 }
 function pxtGet(action){ const b=brandOf(UI.brand); const c=PXT[action+':'+b.name];
   if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>pxtLoad(action,b.name),0);
@@ -6169,62 +6190,74 @@ const pxtK=(k,v)=>`<div class="pv-kpi"><span>${k}</span><b>${v}</b></div>`;
 const pxtSearch=(id,ph,v)=>`<label class="pv-search">${LS_ICO.search}<input type="search" id="${id}" placeholder="${ph}" value="${esc(v||'')}"></label>`;
 const pxtText=t=>esc(String(t||'').trim()).replace(/\n/g,'<br>');
 
-/* 상품 개발 · 업로드 (ek-admin 브랜드커머스와 같은 흐름): 개발 보드(아이디어 → 샘플 → 업로드 준비 → 업로드 완료) · 업로드 · 기획 라인 · 전략 */
+/* 개발·업로드: 아이디어 → 개발 중 → 업로드 대기 → 업로드 완료 (카드). 기획 라인·전략은 '기획' 탭 */
 const DEV_STAGES=['아이디어','샘플 요청','샘플 진행','업로드 준비','업로드 완료','보류'];
+const DEV_CATS=[['idea','아이디어'],['doing','개발 중'],['ready','업로드 대기'],['done','업로드 완료']];
+const devCat=r=>{ const st=String(r.stage||'').trim();
+  if(/샘플/.test(st)) return 'doing';
+  if(st==='업로드 준비') return 'ready';
+  if(st==='업로드 완료') return 'done';
+  if((r.kind||'')==='업로드') return r.upload_date?'done':'ready';
+  return 'idea'; };
 const devTone=t=>/완료/.test(t||'')?'pv-pill--ok':/보류/.test(t||'')?'pv-pill--bad':/샘플|준비|중/.test(t||'')?'pv-pill--warn':'';
-function devView(){
-  const b=brandOf(UI.brand); const s=lsState(); const seg=['dev','upload','line','strategy'].includes(s.devSeg)?s.devSeg:'dev';
-  const c=pxtGet('productdev'); const all=(c&&c.rows)||[];
+function pxtDevData(){
+  const s=lsState(); const c=pxtGet('productdev'); const all=(c&&c.rows)||[];
   const q=String(s.devQ||'').trim().toLowerCase();
-  const hit=r=>!q||[r.title,r.sku,r.memo].some(v=>String(v||'').toLowerCase().includes(q));
-  const of=k=>all.filter(r=>(r.kind||'아이디어')===k&&hit(r));
-  const dev=of('아이디어'), up=of('업로드'), lines=of('기획 라인'), strat=of('전략');
-  const ord=(x,y)=>Number(x.sort||0)-Number(y.sort||0);
+  const hit=r=>!q||[r.title,r.sku,r.memo,r.material].some(v=>String(v||'').toLowerCase().includes(q));
+  return {s,c,all,hit,ord:(x,y)=>Number(x.sort||0)-Number(y.sort||0)};
+}
+function devView(){
+  const b=brandOf(UI.brand); const {s,c,all,hit,ord}=pxtDevData();
+  const cards=all.filter(r=>['아이디어','업로드'].includes(r.kind||'아이디어'));
+  const seg=DEV_CATS.some(([k])=>k===s.devSeg)?s.devSeg:'idea';
+  const n=k=>cards.filter(r=>devCat(r)===k).length;
   const msg=pxtMsg(c,'상품 개발');
-  const segHtml=[['dev','개발',dev.length],['upload','업로드',up.length],['line','기획 라인',lines.length],['strategy','전략',strat.length]]
-    .map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-devseg="${k}">${l}<i>${n}</i></button>`).join('');
-  let body='';
-  if(msg) body=msg;
-  else if(seg==='dev'){
-    body=`<div class="pd-board">${DEV_STAGES.map(st=>{ const items=dev.filter(r=>(r.stage||'아이디어')===st).sort(ord);
-      return `<div class="pd-col"><div class="pd-col__hd"><b>${st}</b><i>${items.length}</i></div>
-        <div class="pd-col__bd">${items.length?items.map(r=>{ const im=pxtImgs(r.images)[0];
-          return `<button type="button" class="pd-card" data-devopen="${esc(r.id)}">
-            ${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}
-            <b>${esc(r.title||'제목 없음')}</b>
-            ${r.memo?`<p>${esc(r.memo)}</p>`:''}
-            <span class="pd-tags">${r.ek_sample_no?`<em class="is-acc">샘플 ${esc(r.ek_sample_no)}</em>`:''}${r.ref_url?'<em>링크</em>':''}${r.target_price?`<em>${won(r.target_price)}원</em>`:''}${pxtImgs(r.images).length>1?`<em>이미지 ${pxtImgs(r.images).length}</em>`:''}</span>
-          </button>`; }).join(''):'<span class="pd-col__empty">없음</span>'}</div></div>`; }).join('')}</div>`;
-  }
-  else if(seg==='upload'){
-    const list=[...up].sort((x,y)=>Number(x.stage==='업로드 완료')-Number(y.stage==='업로드 완료')||String(y.upload_date||'').localeCompare(String(x.upload_date||'')));
-    body=!list.length?`<div class="pv-empty pd-msg">${all.some(r=>r.kind==='업로드')?'조건에 맞는 업로드가 없습니다':'업로드 계획이 없습니다'}</div>`
-    :`<div class="pv-tw"><table class="pv-t pv-t--pd">
-      <thead><tr><th>품목</th><th>품목코드</th><th>소재 · 종류</th><th class="r">판매가</th><th>라인시트</th><th>업로드</th><th>업로드일</th></tr></thead>
-      <tbody>${list.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const done=r.stage==='업로드 완료'; const im=pxtImgs(r.images)[0]||(p&&p.img);
-        return `<tr class="${done?'is-done':''}" data-devopen="${esc(r.id)}">
-        <td class="m-item"><div class="pv-item">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:'<span class="pv-noimg"></span>'}<div><b>${esc(r.title||'—')}</b></div></div></td>
-        <td class="pv-code m-n" data-l="품목코드">${esc(r.sku||'—')}</td>
-        <td class="m-n" data-l="소재 · 종류">${esc([r.material,r.category].filter(Boolean).join(' · ')||'—')}</td>
-        <td class="r m-n" data-l="판매가">${r.target_price?won(r.target_price):p&&p.price?won(p.price):'—'}</td>
-        <td class="m-n" data-l="라인시트">${p?`<span class="pd-ok">있음 · 재고 ${won(p.stock||0)}</span>`:'<span class="pv-sub" style="margin:0">없음</span>'}</td>
-        <td class="m-st"><span class="pv-pill ${done?'pv-pill--ok':'pv-pill--warn'}">${done?'업로드 완료':'준비'}</span></td>
-        <td class="pv-date m-n" data-l="업로드일">${done?esc(r.upload_date||'—'):''}</td></tr>`; }).join('')}</tbody></table></div>`;
-  }
-  else{
-    const list=(seg==='line'?lines:strat).sort(ord);
-    body=!list.length?'<div class="pv-empty pd-msg">아직 없습니다</div>'
+  const segHtml=DEV_CATS.map(([k,l],i)=>`${i?'<span class="pd-arrow" aria-hidden="true">›</span>':''}<button class="${seg===k?'is-on':''}" data-devseg="${k}">${l}<i>${n(k)}</i></button>`).join('');
+  const list=cards.filter(r=>devCat(r)===seg&&hit(r))
+    .sort(seg==='done'?(x,y)=>String(y.upload_date||'').localeCompare(String(x.upload_date||''))||ord(x,y):ord);
+  const body=msg||(!list.length?`<div class="pv-empty pd-msg">${cards.some(r=>devCat(r)===seg)?'조건에 맞는 카드가 없습니다':'아직 없습니다'}</div>`
+    :`<div class="pd-cards">${list.map(r=>{ const p=pxtProd(b.id,r.product_id,r.sku); const im=pxtImgs(r.images)[0]||(p&&p.img);
+      const mat=[r.material,r.category].filter(Boolean).join(' · ');
+      return `<button type="button" class="pd-tile" data-devopen="${esc(r.id)}">
+        <span class="pd-tile__img">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}${r.stage==='보류'?'<em class="pd-tile__tag">보류</em>':''}</span>
+        <span class="pd-tile__bd">
+          <b>${esc(r.title||'제목 없음')}</b>
+          <span class="${mat?'':'is-ph'}">${esc(mat||'소재')}</span>
+          <span class="${r.memo?'':'is-ph'}">${esc(r.memo?String(r.memo).replace(/\s+/g,' '):'메모')}</span>
+          ${seg==='done'&&r.upload_date||r.sku?`<span class="pd-tile__meta">${esc([r.sku,seg==='done'&&r.upload_date?'업로드 '+md(r.upload_date):''].filter(Boolean).join(' · '))}</span>`:''}
+        </span>
+      </button>`; }).join('')}</div>`);
+  return `<section class="pv">
+    ${pxtHd(b,'개발 · 업로드 · 아이디어 → 개발 중 → 업로드 대기 → 업로드 완료','pd-reload')}
+    <div class="pv-card pv-list">
+      <div class="pv-list__hd">
+        <div class="pv-seg pd-flow" id="dev_seg">${segHtml}</div>
+        ${pxtSearch('dev_q','제목·소재·메모 검색',s.devQ)}
+      </div>
+      ${body}
+    </div>
+  </section>`;
+}
+/* 기획: 기획 라인 · 전략 */
+function planView(){
+  const b=brandOf(UI.brand); const {s,c,all,hit,ord}=pxtDevData();
+  const seg=['line','strategy'].includes(s.planSeg)?s.planSeg:'line';
+  const lines=all.filter(r=>r.kind==='기획 라인'&&hit(r)), strat=all.filter(r=>r.kind==='전략'&&hit(r));
+  const msg=pxtMsg(c,'기획');
+  const segHtml=[['line','기획 라인',lines.length],['strategy','전략',strat.length]]
+    .map(([k,l,n])=>`<button class="${seg===k?'is-on':''}" data-planseg="${k}">${l}<i>${n}</i></button>`).join('');
+  const list=(seg==='line'?lines:strat).sort(ord);
+  const body=msg||(!list.length?'<div class="pv-empty pd-msg">아직 없습니다</div>'
     :`<div class="pd-notes">${list.map(r=>{ const im=pxtImgs(r.images)[0]; return `<article class="pd-note" data-devopen="${esc(r.id)}">
       <div class="pd-note__hd">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}<div><b>${esc(r.title||'(제목 없음)')}</b>${seg==='strategy'&&r.stage?`<span class="pv-pill ${devTone(r.stage)}">${esc(r.stage)}</span>`:''}</div></div>
       ${r.memo||r.body_markdown?`<p>${pxtText([r.memo,r.body_markdown].filter(Boolean).join('\n\n'))}</p>`:''}
-    </article>`; }).join('')}</div>`;
-  }
+    </article>`; }).join('')}</div>`);
   return `<section class="pv">
-    ${pxtHd(b,'상품 개발 · 업로드 · 아이디어 → EK 샘플 → 업로드 준비 → 업로드 완료','pd-reload')}
+    ${pxtHd(b,'기획 · 기획 라인 · 전략','pd-reload')}
     <div class="pv-card pv-list">
       <div class="pv-list__hd">
-        <div class="pv-seg" id="dev_seg">${segHtml}</div>
-        ${pxtSearch('dev_q','제목·품목코드·메모 검색',s.devQ)}
+        <div class="pv-seg" id="plan_seg">${segHtml}</div>
+        ${pxtSearch('dev_q','제목·메모 검색',s.devQ)}
       </div>
       ${body}
     </div>
@@ -6329,7 +6362,7 @@ function influencerView(){
 function pxtBind(){
   const s=lsState();
   const seg=(attr,key)=>document.querySelectorAll(`[${attr}]`).forEach(el=>el.onclick=()=>{ s[key]=el.getAttribute(attr); saveUI(); render(); });
-  seg('data-devseg','devSeg'); seg('data-infseg','infSeg'); seg('data-inftype','infType');
+  seg('data-devseg','devSeg'); seg('data-planseg','planSeg'); seg('data-infseg','infSeg'); seg('data-inftype','infType');
   const ist=document.getElementById('inf_st'); if(ist) ist.onchange=()=>{ s.infSt=ist.value; saveUI(); render(); };
   document.querySelectorAll('[data-devopen]').forEach(el=>el.onclick=e=>{ if(e.target.closest('a')) return; devDetail(el.dataset.devopen); });
   const search=(id,key)=>{ const q=document.getElementById(id); if(!q) return;
