@@ -6810,7 +6810,7 @@ function settingsView(){
         <div class="eyebrow" style="margin-bottom:8px">순서를 바꾸려면 ⠿ 를 잡고 위아래로 끌어 놓으세요</div>
         ${DB.brands.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
           <span class="grip" title="끌어서 순서 변경">⠿</span>
-          <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span>${isFactoryBrand(b)?' <span class="eyebrow">공장</span>':''}</div>
+          <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span></div>
             <div class="tk__meta"><span class="eyebrow">${b.channels.map(esc).join(' · ')}</span></div></div>
           <button class="btn btn--sm" data-hide-brand="${b.id}" style="${b.hidden?'border-color:#E4C9CE;color:var(--alert)':''}">${b.hidden?'숨김':'표시'}</button>
           <button class="btn btn--ghost btn--sm" data-edit-brand="${b.id}">편집</button>
