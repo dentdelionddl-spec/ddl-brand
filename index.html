@@ -2738,6 +2738,10 @@ html body .calx .cell .ev.ev--mid,html body .calx .cell .ev.ev--end,html body .c
 #view .ux-sec small{font-size:12px;color:var(--pv-mut)}
 #view .ux-sec--iss{flex-wrap:wrap;row-gap:2px;margin-top:18px}
 #view .ux-sec--iss h3{white-space:nowrap}
+#view .ux-sec--btn{flex-wrap:wrap;align-items:center;row-gap:4px}
+#view .ux-sec--btn h3{white-space:nowrap}
+#view .ux-sec--btn .pv-btn{margin-left:auto;order:2;flex:none;white-space:nowrap}
+@media(max-width:760px){ #view .ux-sec--btn small{order:3;flex-basis:100%} }
 #view .iss-card .iss .tt{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
 #view .iss-card .iss .ta{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 #view .ux-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px;text-align:center}
@@ -4585,7 +4589,7 @@ function kpiView(){
   const acts=actionsOf(b.id,ym);
   const behind=pct<pacePct-5;
   return `<section class="ux">
-  ${uxHd('KPI',`${esc(b.name)} · ${ymLabel(ym)} 목표 매출과 액션플랜`,uxBtn('action-new','액션플랜 추가'))}
+  ${uxHd('KPI',`${esc(b.name)} · ${ymLabel(ym)} 목표 매출과 액션플랜`)}
   <div class="pv-card ux-kpi">
     <div class="pv-card__hd"><h3>목표 매출</h3><small>숫자는 매출·손익 탭에서 입력</small></div>
     <div class="pv-kpis ux-kpis">
@@ -4598,7 +4602,7 @@ function kpiView(){
     <div class="ux-bar"><div class="ux-bar__t"><i style="width:${Math.min(100,pct)}%"></i><span style="left:${Math.min(100,pacePct)}%" title="오늘까지 기간 진도"></span></div>
       <p>${!goal?'목표를 넣으면 진행 상황이 보여요':behind?`기간 진도보다 ${Math.round(pacePct-pct)}%p 늦어요`:'기간 진도에 맞춰 가고 있어요'}</p></div>
   </div>
-  <div class="ux-sec"><h3>월별 액션플랜</h3><small>목표 매출을 만들기 위한 행동 지표 · ${acts.length}개</small></div>
+  <div class="ux-sec ux-sec--btn"><h3>월별 액션플랜</h3><small>목표 매출을 만들기 위한 행동 지표 · ${acts.length}개</small>${uxBtn('action-new','액션플랜 추가')}</div>
   ${acts.length? acts.map(a=>actionCard(a,b)).join('')
    : `<div class="pv-card ux-empty"><b>이 달 액션플랜이 없어요</b><span>"릴스 12편 발행", "29CM 상품 30개 등록"처럼 매출을 만드는 행동을 적고, 그 아래에 실제 업무를 붙이세요.</span></div>`}
   ${issueSection(b,ym)}
@@ -4623,12 +4627,11 @@ function issueRow(x,ym){
 }
 function issueSection(b,ym){
   const list=issuesOf(b.id,ym), open=list.filter(x=>x.state!=='해결').length;
-  return `<div class="ux-sec ux-sec--iss"><h3>문제 해결</h3><small>막힌 문제를 하나씩 적고 원인과 해결까지 · 미해결 ${open}개</small></div>
+  return `<div class="ux-sec ux-sec--iss ux-sec--btn"><h3>문제 해결</h3><small>막힌 문제를 하나씩 적고 원인과 해결까지 · 미해결 ${open}개</small>${ISSUES_ERR?'':uxBtn('issue-new','문제 등록')}</div>
   <section class="card iss-card"><div class="card__bd">
     ${ISSUES_ERR&&!list.length?`<div class="empty" style="border:1px dashed var(--line);border-radius:8px">문제 해결 저장 표가 아직 준비되지 않았어요. DB 마이그레이션(kpi_issues)을 적용하면 여기서 문제를 하나씩 등록할 수 있어요.</div>`
       : list.length? list.map(x=>issueRow(x,ym)).join('')
       : '<div class="empty" style="border:1px dashed var(--line);border-radius:8px">아직 등록한 문제가 없어요</div>'}
-    ${ISSUES_ERR?'':`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn--sm" data-act="issue-new">문제 등록</button></div>`}
   </div></section>`;
 }
 function issueModal(id){
