@@ -164,6 +164,9 @@ tr:last-child td{border-bottom:0}
 @media(max-width:900px){.bgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.bgrid{grid-template-columns:1fr}}
 .brow{cursor:grab;user-select:none}
+.brgrp{font-size:12px;font-weight:700;color:var(--mut);margin:14px 0 6px}
+.brgrp:first-of-type{margin-top:4px}
+#view .brow .tk__title{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:keep-all;overflow-wrap:anywhere}
 .brow.dragging{opacity:.45}
 .brow.over{box-shadow:inset 0 2px 0 var(--ink)}
 .grip{flex:0 0 auto;color:#B9BAB4;font-size:14px;line-height:1;margin-top:3px;letter-spacing:-2px}
@@ -6807,14 +6810,14 @@ function settingsView(){
       <div class="card__hd"><h3>브랜드</h3>
         <button class="btn btn--sm" data-act="brand-new" style="margin-left:auto">브랜드 추가</button></div>
       <div class="card__bd">
-        <div class="eyebrow" style="margin-bottom:8px">순서를 바꾸려면 ⠿ 를 잡고 위아래로 끌어 놓으세요</div>
-        ${DB.brands.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
+        <div class="eyebrow" style="margin-bottom:8px">순서를 바꾸려면 ⠿ 를 잡고 위아래로 끌어 놓으세요 · 다른 묶음으로 끌면 분류도 바뀌어요</div>
+        ${[['브랜드',DB.brands.filter(b=>!isFactoryBrand(b))],['공장',DB.brands.filter(isFactoryBrand)]].filter(g=>g[1].length).map(([label,list])=>`<div class="brgrp">${label}</div>${list.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
           <span class="grip" title="끌어서 순서 변경">⠿</span>
           <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span></div>
             <div class="tk__meta"><span class="eyebrow">${b.channels.map(esc).join(' · ')}</span></div></div>
           <button class="btn btn--sm" data-hide-brand="${b.id}" style="${b.hidden?'border-color:#E4C9CE;color:var(--alert)':''}">${b.hidden?'숨김':'표시'}</button>
           <button class="btn btn--ghost btn--sm" data-edit-brand="${b.id}">편집</button>
-        </div>`).join('')}
+        </div>`).join('')}`).join('')}
       </div>
     </section>
 
@@ -8159,7 +8162,9 @@ function bind(){
       const fi=list.findIndex(b=>b.id===from), ti=list.findIndex(b=>b.id===to);
       if(fi<0||ti<0) return;
       const [moved]=list.splice(fi,1); list.splice(ti,0,moved);
-      DB.brands=list; save(); pushBrands(); render(); toast('브랜드 순서를 바꿔습니다',1800);
+      const target=list.find(b=>b.id===to), cross=isFactoryBrand(moved)!==isFactoryBrand(target);
+      if(cross) moved.group=isFactoryBrand(target)?'factory':'brand';
+      DB.brands=list; save(); pushBrands(); render(); toast(cross?`${moved.name}을(를) ${isFactoryBrand(moved)?'공장':'브랜드'}으로 옮겼어요`:'브랜드 순서를 바꿔습니다',1800);
     });
   });
   document.querySelectorAll('[data-toggle-content]').forEach(el=>el.onclick=(e)=>{
