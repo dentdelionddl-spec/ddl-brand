@@ -3472,6 +3472,8 @@ const dateStr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const today=new Date(); const TODAY=dateStr(today);
 const daysBetween=(a,b)=>Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5);
 const brandOf=id=>DB.brands.find(b=>b.id===id);
+/* 분류: 브랜드 / 공장 (용저우 공장은 따로 정하지 않았으면 공장) */
+const isFactoryBrand=b=>!!b && (b.group ? b.group==='factory' : b.id==='factory');
 const hueBg=(h,l=45)=>`hsl(${h} 42% ${l}%)`;
 
 /* 홈 = DDL 페이지 (전체 브랜드 화면은 쓰지 않음) */
@@ -3732,6 +3734,7 @@ const ICON={
   tag:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.2"/></svg>',
   chev:'<svg class="snav__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
   home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>',
+  factory:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10l5 3V10l5 3V10l5 3V5h3v15z"/><path d="M7 17h2M12 17h2"/></svg>',
   user:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.33 4.32c.43-1.76 2.92-1.76 3.35 0a1.72 1.72 0 0 0 2.57 1.07c1.54-.94 3.31.83 2.37 2.37a1.72 1.72 0 0 0 1.07 2.57c1.76.43 1.76 2.92 0 3.35a1.72 1.72 0 0 0-1.07 2.57c.94 1.54-.83 3.31-2.37 2.37a1.72 1.72 0 0 0-2.57 1.07c-.43 1.76-2.92 1.76-3.35 0a1.72 1.72 0 0 0-2.57-1.07c-1.54.94-3.31-.83-2.37-2.37a1.72 1.72 0 0 0-1.07-2.57c-1.76-.43-1.76-2.92 0-3.35a1.72 1.72 0 0 0 1.07-2.57c-.94-1.54.83-3.31 2.37-2.37 1 .61 2.3.07 2.57-1.07z"/><circle cx="12" cy="12" r="3"/></svg>'
 };
@@ -3755,16 +3758,17 @@ function sideNav(){
     ${item('data-brand="__tasks"','업무',ICON.check,UI.brand==='__tasks', String(DB.tasks.filter(t=>!t.done&&brandOf(t.brandId)&&!brandOf(t.brandId).hidden).length), true)}
     ${item('data-brand="__sched"','캘린더',ICON.cal,UI.brand==='__sched')}
     ${(()=>{
-      const list=DB.brands.filter(br=>!br.hidden && br.id!=='ddl');
-      const open = UI.navBrands!==false;
-      return `<button class="snav__i snav__grp" data-act="nav-brands" aria-expanded="${open}">${ICON.tag}<span class="snav__l">브랜드</span>${ICON.chev}</button>
+      const all=DB.brands.filter(br=>!br.hidden && br.id!=='ddl');
+      const grp=(key,label,icon,list,open)=> list.length ? `<button class="snav__i snav__grp" data-act="${key}" aria-expanded="${open}">${icon}<span class="snav__l">${label}</span>${ICON.chev}</button>
       <div class="snav__sub" ${open?'':'hidden'}>
       ${list.map(br=>{
         const {goal,actual}=totals(br.id,UI.ym);
         const meta = goal? Math.round(actual/goal*100)+'%' : '';
         return item(`data-brand="${br.id}"`, br.name, '', UI.brand===br.id, meta);
       }).join('')}
-      </div>`;
+      </div>` : '';
+      return grp('nav-brands','브랜드',ICON.tag,all.filter(br=>!isFactoryBrand(br)),UI.navBrands!==false)
+           + grp('nav-factory','공장',ICON.factory,all.filter(isFactoryBrand),UI.navFactory!==false);
     })()}
     <div class="snav__ft">
       ${item('data-act="me"', GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택'), avatarHtml(), false)}
@@ -3781,7 +3785,8 @@ function brandBar(){
   const o=(v,l)=>`<option value="${v}" ${UI.brand===v?'selected':''}>${esc(l)}</option>`;
   const mobileSel = `<select class="brandsel" aria-label="메뉴" data-native>
     ${brandOf('ddl')&&!brandOf('ddl').hidden?o('ddl','DDL'):''}${o('__tasks','업무')}
-    <optgroup label="브랜드">${o('__home','전체')}${DB.brands.filter(br=>!br.hidden&&br.id!=='ddl').map(br=>o(br.id,br.name)).join('')}</optgroup>
+    <optgroup label="브랜드">${o('__home','전체')}${DB.brands.filter(br=>!br.hidden&&br.id!=='ddl'&&!isFactoryBrand(br)).map(br=>o(br.id,br.name)).join('')}</optgroup>
+    ${DB.brands.some(br=>!br.hidden&&isFactoryBrand(br))?`<optgroup label="공장">${DB.brands.filter(br=>!br.hidden&&br.id!=='ddl'&&isFactoryBrand(br)).map(br=>o(br.id,br.name)).join('')}</optgroup>`:''}
     ${o('__set','설정')}</select>`;
   return `<nav class="brandbar" aria-label="브랜드">
     ${mobileSel}
@@ -4289,8 +4294,8 @@ function mDrawer(tab){
         ${ddl?item('ddl','DDL',ICON.home):''}
         ${item('tasks','업무',ICON.check,String(open),true)}
         ${item('cal','캘린더',ICON.cal)}
-        <button class="snav__i snav__grp" data-mnavbrands aria-expanded="${UI.navBrands!==false}">${ICON.tag}<span class="snav__l">브랜드</span>${ICON.chev}</button>
-        <div class="snav__sub" ${UI.navBrands!==false?'':'hidden'}>${list.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>
+        ${[['navBrands','브랜드',ICON.tag,list.filter(br=>!isFactoryBrand(br))],['navFactory','공장',ICON.factory,list.filter(isFactoryBrand)]].filter(g=>g[3].length).map(([k,label,icon,l])=>`<button class="snav__i snav__grp" data-mnavbrands="${k}" aria-expanded="${UI[k]!==false}">${icon}<span class="snav__l">${label}</span>${ICON.chev}</button>
+        <div class="snav__sub" ${UI[k]!==false?'':'hidden'}>${l.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>`).join('')}
       </div>
       <div class="mdr__ft">
         <button class="snav__i mdr__me" data-act="me" aria-current="false">${avatarHtml()}<span class="snav__l">${esc(acct)}</span></button>
@@ -4339,7 +4344,7 @@ function renderMobile(){
     else if(brandOf(v)){ UI.mTab='brands'; UI.mBrand=v; UI.brand=v; }
     saveUI(); render();
   });
-  document.querySelectorAll('[data-mnavbrands]').forEach(el=>el.onclick=()=>{ const sub=el.nextElementSibling; const open=!!(sub&&sub.hidden); if(sub) sub.hidden=!open; el.setAttribute('aria-expanded',String(open)); UI.navBrands=open; saveUI(); });
+  document.querySelectorAll('[data-mnavbrands]').forEach(el=>el.onclick=()=>{ const sub=el.nextElementSibling; const open=!!(sub&&sub.hidden); if(sub) sub.hidden=!open; el.setAttribute('aria-expanded',String(open)); UI[el.dataset.mnavbrands||'navBrands']=open; saveUI(); });
   document.querySelectorAll('.mdrawer [data-act="me"]').forEach(el=>el.addEventListener('click',()=>setDrawer(false)));
   document.querySelectorAll('[data-mfilter]').forEach(el=>el.onclick=()=>{ UI.mFilter=el.dataset.mfilter; saveUI(); render(); });
   document.querySelectorAll('[data-msel]').forEach(el=>el.onclick=()=>{ UI.mCalSel=el.dataset.msel; UI.ym=UI.mCalSel.slice(0,7); saveUI(); render(); });
@@ -6805,7 +6810,7 @@ function settingsView(){
         <div class="eyebrow" style="margin-bottom:8px">순서를 바꾸려면 ⠿ 를 잡고 위아래로 끌어 놓으세요</div>
         ${DB.brands.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
           <span class="grip" title="끌어서 순서 변경">⠿</span>
-          <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span></div>
+          <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span>${isFactoryBrand(b)?' <span class="eyebrow">공장</span>':''}</div>
             <div class="tk__meta"><span class="eyebrow">${b.channels.map(esc).join(' · ')}</span></div></div>
           <button class="btn btn--sm" data-hide-brand="${b.id}" style="${b.hidden?'border-color:#E4C9CE;color:var(--alert)':''}">${b.hidden?'숨김':'표시'}</button>
           <button class="btn btn--ghost btn--sm" data-edit-brand="${b.id}">편집</button>
@@ -7495,6 +7500,7 @@ function brandModal(id){
         <label class="f"><span>한글명</span><input type="text" id="b_ko" value="${esc(b.ko)}" /></label>
         <label class="f"><span>클라이언트</span><input type="text" id="b_client" value="${esc(b.client||'')}" /></label>
         <label class="f"><span>색상 (0–360)</span><input type="number" id="b_hue" value="${b.hue}" min="0" max="360" /></label>
+        <label class="f"><span>분류</span><select id="b_group"><option value="brand" ${isFactoryBrand(b)?'':'selected'}>브랜드</option><option value="factory" ${isFactoryBrand(b)?'selected':''}>공장</option></select></label>
       </div>
       <div class="f"><span>판매 채널</span>
         <div id="b_chs">${b.channels.map(ch=>chRowHtml(ch)).join('')}</div>
@@ -7504,6 +7510,7 @@ function brandModal(id){
       const v=$('#b_name').value.trim(); if(!v){ toast('브랜드명을 입력하세요'); return false; }
       b.name=v; b.ko=$('#b_ko').value.trim(); b.client=$('#b_client').value.trim();
       b.hue=Number($('#b_hue').value)||210;
+      b.group=$('#b_group').value==='factory'?'factory':'brand';
       const rows=[...document.querySelectorAll('#b_chs .chrow input')].map(i=>({orig:i.dataset.orig||'', name:i.value.trim()})).filter(r=>r.name);
       const renames=rows.filter(r=>r.orig && r.orig!==r.name);
       b.channels=[...new Set(rows.map(r=>r.name))];
@@ -8228,7 +8235,7 @@ function bindThreadsPerformance(){
 function act(a){
   if(a==='me') return meModal();
   if(a==='mine'){ if(!DB.settings.me) return meModal(); UI.mine=!myFilter(); saveUI(); render(); return; }
-  if(a==='nav-brands'){ const sub=document.querySelector('.snav__sub'); UI.navBrands=!!(sub&&sub.hidden); saveUI(); render(); return; }
+  if(a==='nav-brands'||a==='nav-factory'){ const sub=document.querySelector(`[data-act="${a}"]`)?.nextElementSibling; const open=!!(sub&&sub.hidden); if(a==='nav-brands') UI.navBrands=open; else UI.navFactory=open; saveUI(); render(); return; }
   if(a==='go-summary'){ UI.tab='calendar'; saveUI(); render(); return; }
   if(a==='home'){ if(SHARE_KEY) return; UI.brand=HOME_BRAND(); UI.tab='calendar'; UI.ym=ymOf(today); saveUI(); render(); return; }
   if(a==='task-new') return taskModal(null);
