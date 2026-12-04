@@ -164,7 +164,7 @@ tr:last-child td{border-bottom:0}
 @media(max-width:900px){.bgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.bgrid{grid-template-columns:1fr}}
 .brow{cursor:grab;user-select:none}
-.brgrp{font-size:12px;font-weight:700;color:var(--mut);margin:14px 0 6px}
+.brgrp{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700;color:var(--mut);margin:16px 0 6px}
 .brgrp:first-of-type{margin-top:4px}
 #view .brow .tk__title{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:keep-all;overflow-wrap:anywhere}
 .brow.dragging{opacity:.45}
@@ -4625,7 +4625,7 @@ function issuesOf(bid,ym){
 }
 function issueRow(x,ym){
   const st=x.state==='해결'?{l:'해결',cls:'st--done'}:x.state==='진행 중'?{l:'진행 중',cls:'st--soon'}:{l:'미해결',cls:'st--late'};
-  const meta=[x.ym&&x.ym<ym?`${Number(x.ym.slice(5))}월부터`:'', (x.owners||[]).join(', '), x.cause?'원인: '+x.cause.split('\n')[0]:''].filter(Boolean).map(esc).join(' · ');
+  const meta=[brandOf(x.factory)?'공장: '+brandOf(x.factory).name:'', x.ym&&x.ym<ym?`${Number(x.ym.slice(5))}월부터`:'', (x.owners||[]).join(', '), x.cause?'원인: '+x.cause.split('\n')[0]:''].filter(Boolean).map(esc).join(' · ');
   return `<div class="trw iss ${x.state==='해결'?'is-done':''}" data-edit-issue="${x.id}">
     <input type="checkbox" data-toggle-issue="${x.id}" ${x.state==='해결'?'checked':''} onclick="event.stopPropagation()" aria-label="해결 표시" />
     <div class="trw__m"><div class="tt">${esc(x.title)}</div>${meta?`<div class="ta">${meta}</div>`:''}</div>
@@ -4644,7 +4644,7 @@ function issueSection(b,ym){
 }
 function issueModal(id){
   const isNew=!id;
-  const x=isNew? {id:uid(),brandId:UI.brand,ym:UI.ym,title:'',state:'미해결',detail:'',cause:'',fix:'',owners:[],due:'',doneDate:''}
+  const x=isNew? {id:uid(),brandId:UI.brand,ym:UI.ym,title:'',state:'미해결',detail:'',cause:'',fix:'',owners:[],due:'',doneDate:'',factory:''}
                : (DB.issues||[]).find(r=>r.id===id);
   if(!x) return;
   modal({
@@ -4654,6 +4654,7 @@ function issueModal(id){
         <label class="f"><span>상태</span><select id="i_state">${ISSUE_STATES.map(v=>`<option ${v===(x.state||'미해결')?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="f"><span>해결 목표일</span><input type="date" id="i_due" value="${esc(x.due||'')}" /></label>
       </div>
+      <label class="f"><span>공장</span><select id="i_factory"><option value="">선택 안 함</option>${DB.brands.filter(b=>isFactoryBrand(b)&&(!b.hidden||b.id===x.factory)).map(b=>`<option value="${b.id}" ${b.id===x.factory?'selected':''}>${esc(b.name)}${b.ko?' · '+esc(b.ko):''}</option>`).join('')}</select></label>
       ${ownerPicker(x.owners||[])}
       <label class="f"><span>어떤 문제인가요</span><textarea id="i_detail" rows="3" placeholder="언제, 어디서, 얼마나">${esc(x.detail||'')}</textarea></label>
       <label class="f"><span>원인</span><textarea id="i_cause" rows="3">${esc(x.cause||'')}</textarea></label>
@@ -4661,7 +4662,7 @@ function issueModal(id){
     onSave:()=>{
       const v=$('#i_title').value.trim(); if(!v){ toast('문제를 입력하세요'); return false; }
       const st=$('#i_state').value;
-      x.title=v; x.due=$('#i_due').value; x.owners=readOwners();
+      x.title=v; x.due=$('#i_due').value; x.owners=readOwners(); x.factory=$('#i_factory').value;
       x.detail=$('#i_detail').value; x.cause=$('#i_cause').value; x.fix=$('#i_fix').value;
       if(st==='해결' && x.state!=='해결') x.doneDate=TODAY; if(st!=='해결') x.doneDate='';
       x.state=st; x.dirty=true;
@@ -6807,11 +6808,10 @@ function allView(){
 function settingsView(){
   return `<div class="grid g2">
     <section class="card">
-      <div class="card__hd"><h3>브랜드</h3>
-        <button class="btn btn--sm" data-act="brand-new" style="margin-left:auto">브랜드 추가</button></div>
+      <div class="card__hd"><h3>클라이언트</h3></div>
       <div class="card__bd">
         <div class="eyebrow" style="margin-bottom:8px">순서를 바꾸려면 ⠿ 를 잡고 위아래로 끌어 놓으세요 · 다른 묶음으로 끌면 분류도 바뀌어요</div>
-        ${[['브랜드',DB.brands.filter(b=>!isFactoryBrand(b))],['공장',DB.brands.filter(isFactoryBrand)]].filter(g=>g[1].length).map(([label,list])=>`<div class="brgrp">${label}</div>${list.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
+        ${[['브랜드','brand-new',DB.brands.filter(b=>!isFactoryBrand(b))],['공장','factory-new',DB.brands.filter(isFactoryBrand)]].map(([label,act,list])=>`<div class="brgrp"><span>${label}</span><button class="btn btn--sm" data-act="${act}">${label} 추가</button></div>${list.length?'':`<div class="empty" style="border:1px dashed var(--line);border-radius:8px">아직 등록한 ${label==='공장'?'공장이':'브랜드가'} 없어요</div>`}${list.map(b=>`<div class="tk brow" draggable="true" data-brandrow="${b.id}">
           <span class="grip" title="끌어서 순서 변경">⠿</span>
           <div class="tk__t"><div class="tk__title">${esc(b.name)} <span style="font-weight:400;color:var(--mut)">${esc(b.ko||'')}</span></div>
             <div class="tk__meta"><span class="eyebrow">${b.channels.map(esc).join(' · ')}</span></div></div>
@@ -7492,14 +7492,16 @@ function renameChannels(bid, renames){
   save(); saveUI();
   return n;
 }
-function brandModal(id){
+function brandModal(id,group){
   const isNew=!id;
-  const b=isNew? {id:'b'+uid(),name:'',ko:'',hue:210,client:'',channels:['자사몰','플랫폼','기타']}
+  const b=isNew? (group==='factory'? {id:'b'+uid(),name:'',ko:'',hue:210,client:'',channels:['오더','샘플','기타'],group:'factory'}
+                                   : {id:'b'+uid(),name:'',ko:'',hue:210,client:'',channels:['자사몰','플랫폼','기타'],group:'brand'})
                : brandOf(id);
+  const word=isFactoryBrand(b)?'공장':'브랜드';
   modal({
-    title:isNew?'브랜드 추가':'브랜드 편집',
+    title:isNew?word+' 추가':word+' 편집',
     body:`<div class="row2">
-        <label class="f"><span>브랜드명</span><input type="text" id="b_name" value="${esc(b.name)}" /></label>
+        <label class="f"><span>${word}명</span><input type="text" id="b_name" value="${esc(b.name)}" /></label>
         <label class="f"><span>한글명</span><input type="text" id="b_ko" value="${esc(b.ko)}" /></label>
         <label class="f"><span>클라이언트</span><input type="text" id="b_client" value="${esc(b.client||'')}" /></label>
         <label class="f"><span>색상 (0–360)</span><input type="number" id="b_hue" value="${b.hue}" min="0" max="360" /></label>
@@ -7510,7 +7512,7 @@ function brandModal(id){
         <button type="button" class="btn btn--sm" onclick="chRowAdd()" style="margin-top:6px">채널 추가</button>
         <p class="eyebrow" style="margin:8px 0 0;line-height:1.6">왼쪽 손잡이를 끌어 순서를 바꿔요. 이 순서대로 매출·손익과 제품 탭에 나와요. 이름을 고치면 지난 매출·목표 기록의 채널 이름도 함께 바뀌어요. 지워도 지난 달 기록은 그대로 남아요.</p></div>`,
     onSave:()=>{
-      const v=$('#b_name').value.trim(); if(!v){ toast('브랜드명을 입력하세요'); return false; }
+      const v=$('#b_name').value.trim(); if(!v){ toast(word+'명을 입력하세요'); return false; }
       b.name=v; b.ko=$('#b_ko').value.trim(); b.client=$('#b_client').value.trim();
       b.hue=Number($('#b_hue').value)||210;
       b.group=$('#b_group').value==='factory'?'factory':'brand';
@@ -7609,6 +7611,7 @@ const KIND={
       '상세':{rich_text:[{text:{content:x.detail||''}}]}, '원인':{rich_text:[{text:{content:x.cause||''}}]},
       '해결':{rich_text:[{text:{content:x.fix||''}}]}, '담당':{rich_text:[{text:{content:(x.owners||[]).join(',')}}]},
       '마감':x.due?{date:{start:x.due}}:{date:null}, '해결일':x.doneDate?{date:{start:x.doneDate}}:{date:null},
+      '공장':{rich_text:[{text:{content:brandOf(x.factory)?.name||''}}]},
       '로컬ID':{rich_text:[{text:{content:x.id}}]} }) },
   stats:{ db:'stats',
     props:s=>({ '제목':{title:[{text:{content:s.title||''}}]},
@@ -8021,7 +8024,8 @@ const brandByName=nm=>{
         taskIds:txt(P['연결업무']).split(',').map(x=>x.trim()).filter(Boolean)}); }
       if(kind==='issues'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:rtx(P['월']),
         title:ttl(P['문제']), state:sel(P['상태'])||'미해결', detail:rtx(P['상세']), cause:rtx(P['원인']), fix:rtx(P['해결']),
-        owners:rtx(P['담당']).split(',').map(x=>x.trim()).filter(Boolean), due:P['마감']?.date?.start||'', doneDate:P['해결일']?.date?.start||''}); }
+        owners:rtx(P['담당']).split(',').map(x=>x.trim()).filter(Boolean), due:P['마감']?.date?.start||'', doneDate:P['해결일']?.date?.start||'',
+        factory:(n=>n?(DB.brands.find(b=>b.name===n)||{}).id||'':'')(rtx(P['공장']))}); }
       if(kind==='stats'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), title:ttl(P['제목']), date:P['발행일']?.date?.start||'',
         channel:sel(P['채널'])||'스레드', url:P['URL']?.url||'',
         views:P['조회수']?.number||0, likes:P['좋아요']?.number||0, replies:P['댓글']?.number||0, saves:P['저장']?.number||0,
@@ -8263,6 +8267,7 @@ function act(a){
   if(a==='action-new') return actionModal(null);
   if(a==='issue-new') return issueModal(null);
   if(a==='brand-new') return brandModal(null);
+  if(a==='factory-new') return brandModal(null,'factory');
   if(a==='mem-add'){ DB.settings.members=[...readMembers(),{email:'',name:''}]; render(); return; }
   if(a==='mem-save'){
     const list=readMembers().filter(m=>m.email);
