@@ -594,6 +594,7 @@ h1,h2,h3{font-weight:700}
 @media(max-width:860px){.fn{flex-direction:column}.fn__a{flex-direction:row;gap:8px;border:0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:6px 0}}
 
 body.ro [data-newdate], body.ro [data-act], body.ro [data-toggle-content], body.ro [data-toggle-task-btn], body.ro .btn--primary{display:none !important}
+body.ro [data-toggle-issue]{pointer-events:none}
 body.ro .ev, body.ro .tk, body.ro .cell{cursor:default}
 
 .thrgal{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:12px 14px 0}
@@ -2735,6 +2736,10 @@ html body .calx .cell .ev.ev--mid,html body .calx .cell .ev.ev--end,html body .c
 #view .ux-sec{display:flex;align-items:baseline;gap:10px;margin-top:6px}
 #view .ux-sec h3{margin:0;font-size:15px;font-weight:700;letter-spacing:-.01em}
 #view .ux-sec small{font-size:12px;color:var(--pv-mut)}
+#view .ux-sec--iss{flex-wrap:wrap;row-gap:2px;margin-top:18px}
+#view .ux-sec--iss h3{white-space:nowrap}
+#view .iss-card .iss .tt{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
+#view .iss-card .iss .ta{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
 #view .ux-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:40px 20px;text-align:center}
 #view .ux-empty b{font-size:14px;font-weight:650}
 #view .ux-empty span{font-size:12.5px;color:var(--pv-mut);line-height:1.6;max-width:520px}
@@ -3313,7 +3318,8 @@ const NOTION_DB={
   refs:'ae4c78c3a8324090b2617774d9ae3f01',
   stats:'691bda8c1aec4253964f2adda0e18c05',
   daily:'c0a051c168524e599f630c949a78f985', /* 일별 매출 (유통사별) */
-  refunds:'185ddf6b74b93f6eb1abac1531a94407' /* 주문 단위 취소·반품·교환 (관리자만) */
+  refunds:'185ddf6b74b93f6eb1abac1531a94407', /* 주문 단위 취소·반품·교환 (관리자만) */
+  issues:'2899b8488dd6a920e98084ececacfde2' /* KPI 탭 문제 해결 */
 };
 const PROXY_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/notion'
@@ -3330,13 +3336,13 @@ const blank = () => ({
   v:1,
   settings:{ workerUrl:PROXY_URL, db:{...NOTION_DB}, lastSync:null },
   brands: JSON.parse(JSON.stringify(SEED_BRANDS)),
-  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[], refunds:[]
+  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[], refunds:[], issues:[]
 });
 
 let DB = blank();
 try{ const me=JSON.parse(store.get(KEY+':me')||'null'); if(typeof me==='string') DB.settings.me=me; }catch(e){}
 let dataGen=0;
-for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds']) if(!Array.isArray(DB[k])) DB[k]=[];
+for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues']) if(!Array.isArray(DB[k])) DB[k]=[];
 if(!DB.settings) DB.settings=blank().settings;
 if(!DB.settings.db) DB.settings.db={...NOTION_DB};
 if(DB.settings.dbv!==3){ DB.settings.db={...DB.settings.db, ...NOTION_DB}; DB.settings.dbv=3; }
@@ -3358,7 +3364,7 @@ for(const k of ['plans','costs','actions']) if(!Array.isArray(DB[k])) DB[k]=[];
 for(const c of DB.contents){ if(TYPE_ALIAS[c.type]){ c.type=TYPE_ALIAS[c.type]; c.dirty=true; } }
 for(const pl of DB.plans){ if(!pl.kind){ pl.kind='영상'; pl.dirty=true; } }
 for(const pl of DB.plans){ if(pl.asset==='필요 없음'){ pl.asset='텍스트만'; pl.dirty=true; } }
-for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs']){
+for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','issues']){
   const seen=new Set();
   DB[k]=(DB[k]||[]).filter(r=>{ if(!r.notionId) return true; if(seen.has(r.notionId)) return false; seen.add(r.notionId); return true; });
 }
@@ -3377,7 +3383,7 @@ const isReady=()=>LOAD.state==='ready';
    서버에서 성공적으로 읽은 데이터만 저장한다. 기본값(SEED_BRANDS 등)·아직 저장 안 된 수정은 절대 넣지 않는다.
    다시 열면 이 캐시를 바로 보여주고(쓰기 잠금), 최신 데이터가 오면 조용히 바꿔 끼운다. */
 const SNAP_V=1, SNAP_MAX_AGE=7*24*3600*1000;
-const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds'];
+const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues'];
 let serverBrands=false, snapTimer=null;
 function snapKey(){
   const h=str=>{ let x=5381; for(const c of String(str)) x=((x<<5)+x+c.charCodeAt(0))|0; return (x>>>0).toString(36); };
@@ -3515,7 +3521,7 @@ const refOf=d=>Number(d&&d.cancel||0)+Number(d&&d.ret||0)+Number(d&&d.exch||0);
 const netOf=d=>Number(d&&d.amount||0)-refOf(d);
 /* ---------- 주문 단위 취소·반품·교환 (DB.refunds) ----------
    날짜 키는 주문일. 상태 예정·완료·철회(철회는 합계에서 뺌). 일별 칸(cancel·ret·exch)은 그대로 두고 대조만 함 */
-let REFUNDS_ERR='';
+let REFUNDS_ERR='', ISSUES_ERR='';
 const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 const refundsOf=(bid,ym)=>(DB.refunds||[]).filter(o=>o.brandId===bid&&inMonth(o.date,ym));
 const canOrderRefunds=()=>hasAuth() && !SHARE_KEY && !EMBED;
@@ -4595,7 +4601,63 @@ function kpiView(){
   <div class="ux-sec"><h3>월별 액션플랜</h3><small>목표 매출을 만들기 위한 행동 지표 · ${acts.length}개</small></div>
   ${acts.length? acts.map(a=>actionCard(a,b)).join('')
    : `<div class="pv-card ux-empty"><b>이 달 액션플랜이 없어요</b><span>"릴스 12편 발행", "29CM 상품 30개 등록"처럼 매출을 만드는 행동을 적고, 그 아래에 실제 업무를 붙이세요.</span></div>`}
+  ${issueSection(b,ym)}
   </section>`;
+}
+/* ---------- KPI > 문제 해결 ---------- */
+const ISSUE_STATES=['미해결','진행 중','해결'];
+function issuesOf(bid,ym){
+  const rank={'진행 중':0,'미해결':1,'해결':2};
+  return (DB.issues||[]).filter(x=>x.brandId===bid && (x.ym===ym || (x.state!=='해결' && (x.ym||'')<ym)))
+    .sort((a,b)=>(rank[a.state]??1)-(rank[b.state]??1) || (a.due||'9999').localeCompare(b.due||'9999') || (a.ym||'').localeCompare(b.ym||''));
+}
+function issueRow(x,ym){
+  const st=x.state==='해결'?{l:'해결',cls:'st--done'}:x.state==='진행 중'?{l:'진행 중',cls:'st--soon'}:{l:'미해결',cls:'st--late'};
+  const meta=[x.ym&&x.ym<ym?`${Number(x.ym.slice(5))}월부터`:'', (x.owners||[]).join(', '), x.cause?'원인: '+x.cause.split('\n')[0]:''].filter(Boolean).map(esc).join(' · ');
+  return `<div class="trw iss ${x.state==='해결'?'is-done':''}" data-edit-issue="${x.id}">
+    <input type="checkbox" data-toggle-issue="${x.id}" ${x.state==='해결'?'checked':''} onclick="event.stopPropagation()" aria-label="해결 표시" />
+    <div class="trw__m"><div class="tt">${esc(x.title)}</div>${meta?`<div class="ta">${meta}</div>`:''}</div>
+    <div class="trw__d">${x.due?x.due.slice(5).replace('-','/'):''}</div>
+    <span class="st ${st.cls}">${st.l}</span>
+  </div>`;
+}
+function issueSection(b,ym){
+  const list=issuesOf(b.id,ym), open=list.filter(x=>x.state!=='해결').length;
+  return `<div class="ux-sec ux-sec--iss"><h3>문제 해결</h3><small>막힌 문제를 하나씩 적고 원인과 해결까지 · 미해결 ${open}개</small></div>
+  <section class="card iss-card"><div class="card__bd">
+    ${ISSUES_ERR&&!list.length?`<div class="empty" style="border:1px dashed var(--line);border-radius:8px">문제 해결 저장 표가 아직 준비되지 않았어요. DB 마이그레이션(kpi_issues)을 적용하면 여기서 문제를 하나씩 등록할 수 있어요.</div>`
+      : list.length? list.map(x=>issueRow(x,ym)).join('')
+      : '<div class="empty" style="border:1px dashed var(--line);border-radius:8px">아직 등록한 문제가 없어요</div>'}
+    ${ISSUES_ERR?'':`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn--sm" data-act="issue-new">문제 등록</button></div>`}
+  </div></section>`;
+}
+function issueModal(id){
+  const isNew=!id;
+  const x=isNew? {id:uid(),brandId:UI.brand,ym:UI.ym,title:'',state:'미해결',detail:'',cause:'',fix:'',owners:[],due:'',doneDate:''}
+               : (DB.issues||[]).find(r=>r.id===id);
+  if(!x) return;
+  modal({
+    title:isNew?'문제 등록':'문제 편집',
+    body:`<label class="f"><span>문제</span><input type="text" id="i_title" value="${esc(x.title)}" placeholder="상세페이지 이탈률이 높음" /></label>
+      <div class="row2">
+        <label class="f"><span>상태</span><select id="i_state">${ISSUE_STATES.map(v=>`<option ${v===(x.state||'미해결')?'selected':''}>${v}</option>`).join('')}</select></label>
+        <label class="f"><span>해결 목표일</span><input type="date" id="i_due" value="${esc(x.due||'')}" /></label>
+      </div>
+      ${ownerPicker(x.owners||[])}
+      <label class="f"><span>어떤 문제인가요</span><textarea id="i_detail" rows="3" placeholder="언제, 어디서, 얼마나">${esc(x.detail||'')}</textarea></label>
+      <label class="f"><span>원인</span><textarea id="i_cause" rows="3">${esc(x.cause||'')}</textarea></label>
+      <label class="f"><span>해결 방법 · 결과</span><textarea id="i_fix" rows="3">${esc(x.fix||'')}</textarea></label>`,
+    onSave:()=>{
+      const v=$('#i_title').value.trim(); if(!v){ toast('문제를 입력하세요'); return false; }
+      const st=$('#i_state').value;
+      x.title=v; x.due=$('#i_due').value; x.owners=readOwners();
+      x.detail=$('#i_detail').value; x.cause=$('#i_cause').value; x.fix=$('#i_fix').value;
+      if(st==='해결' && x.state!=='해결') x.doneDate=TODAY; if(st!=='해결') x.doneDate='';
+      x.state=st; x.dirty=true;
+      if(isNew){ DB.issues=DB.issues||[]; DB.issues.push(x); }
+    },
+    onDelete:isNew?null:()=>{ notionDrop((DB.issues||[]).find(r=>r.id===id)); DB.issues=(DB.issues||[]).filter(r=>r.id!==id); }
+  });
 }
 function actionCard(a,b){
   const pr=actionProgress(a);
@@ -7448,7 +7510,7 @@ function brandModal(id){
     },
     onDelete:isNew?null:()=>{
       DB.brands=DB.brands.filter(x=>x.id!==id);
-      ['contents','tasks','sales','products','plans','costs','actions','refs'].forEach(k=>{
+      ['contents','tasks','sales','products','plans','costs','actions','refs','issues'].forEach(k=>{
         notionDrop(...DB[k].filter(r=>r.brandId===id));
         DB[k]=DB[k].filter(r=>r.brandId!==id);
       });
@@ -7528,6 +7590,13 @@ const KIND={
       ...(a.memo?{'메모':{rich_text:[{text:{content:a.memo}}]}}:{}),
       '연결업무':{rich_text:[{text:{content:(a.taskIds||[]).join(',')}}]},
       '로컬ID':{rich_text:[{text:{content:a.id}}]} }) },
+  issues:{ db:'issues',
+    props:x=>({ '문제':{title:[{text:{content:x.title||''}}]}, '브랜드':{select:{name:brandOf(x.brandId)?.name||''}},
+      '월':{rich_text:[{text:{content:x.ym||''}}]}, '상태':{select:{name:x.state||'미해결'}},
+      '상세':{rich_text:[{text:{content:x.detail||''}}]}, '원인':{rich_text:[{text:{content:x.cause||''}}]},
+      '해결':{rich_text:[{text:{content:x.fix||''}}]}, '담당':{rich_text:[{text:{content:(x.owners||[]).join(',')}}]},
+      '마감':x.due?{date:{start:x.due}}:{date:null}, '해결일':x.doneDate?{date:{start:x.doneDate}}:{date:null},
+      '로컬ID':{rich_text:[{text:{content:x.id}}]} }) },
   stats:{ db:'stats',
     props:s=>({ '제목':{title:[{text:{content:s.title||''}}]},
       ...(s.date?{'발행일':{date:{start:s.date}}}:{}),
@@ -7793,7 +7862,7 @@ async function pullBrands(strict){
   try{ applyConfig(await api({action:'query', database_id:dbId})); }
   catch(e){ if(strict) throw e; }
 }
-const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',refunds:'주문별 환불',plans:'기획',actions:'액션플랜',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
+const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',refunds:'주문별 환불',plans:'기획',actions:'액션플랜',issues:'문제 해결',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
 /* 노션 읽기는 한 번에 하나만 — 이미 읽는 중이면 그 결과를 같이 기다림 */
 let __pulling=null, __lastPull=0;
 function pullAll(quiet){
@@ -7818,7 +7887,7 @@ async function __pullAll(quiet, pre, opt){
   const gen=dataGen;
   const s=DB.settings;
   let n=0;
-  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds'].map(k=>DB[k]));
+  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds','issues'].map(k=>DB[k]));
   const before=snap();
   const txt=p=>p?.rich_text?.[0]?.plain_text||'';
   /* 여분 저장칸(properties)에 그대로 저장된 글은 plain_text 없이 text.content만 있음 */
@@ -7838,7 +7907,8 @@ const brandByName=nm=>{
   const __kinds = pre ? Object.keys(pre) : Object.keys(KIND).filter(k=>s.db[KIND[k].db] && !(k==='refunds' && (SHARE_KEY||EMBED)));
   const __res = pre || {};
   const __err={}; let __first=null;
-  const __fail=(k,e)=>{ if(k==='refunds'){ REFUNDS_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 주문별 환불 표는 선택: 없거나 못 읽어도 화면은 그대로 */
+  const __fail=(k,e)=>{ if(k==='issues'){ ISSUES_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 문제 해결 표도 선택 */
+    if(k==='refunds'){ REFUNDS_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 주문별 환불 표는 선택: 없거나 못 읽어도 화면은 그대로 */
     if(e&&e.status===403&&(SHARE_KEY||EMBED)) return; /* 보기 전용 링크는 일부 표를 못 읽는 게 정상 */ __err[k]=String((e&&e.message)||e); if(!__first) __first=e; };
   let __newSince=null;
   if(!pre){
@@ -7887,6 +7957,7 @@ const brandByName=nm=>{
     if(!DB[kind]) DB[kind]=[];
     const res = __res[kind]; if(!res) continue;
     if(kind==='refunds') REFUNDS_ERR='';
+    if(kind==='issues') ISSUES_ERR='';
     const seen=new Set((res.results||[]).filter(pg=>!pg.archived).map(pg=>pg.id));
     if(full) DB[kind]=DB[kind].filter(r=>!r.notionId || seen.has(r.notionId) || r.dirty || r._writing);
     for(const id of (res.deleted||[])) DB[kind]=DB[kind].filter(r=>r.notionId!==id && r.id!==id || r.dirty || r._writing);
@@ -7935,6 +8006,9 @@ const brandByName=nm=>{
         title:ttl(P['액션플랜']), goal:P['목표치']?.number??'', cur:P['현재치']?.number??'',
         unit:txt(P['단위']), memo:txt(P['메모']),
         taskIds:txt(P['연결업무']).split(',').map(x=>x.trim()).filter(Boolean)}); }
+      if(kind==='issues'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:rtx(P['월']),
+        title:ttl(P['문제']), state:sel(P['상태'])||'미해결', detail:rtx(P['상세']), cause:rtx(P['원인']), fix:rtx(P['해결']),
+        owners:rtx(P['담당']).split(',').map(x=>x.trim()).filter(Boolean), due:P['마감']?.date?.start||'', doneDate:P['해결일']?.date?.start||''}); }
       if(kind==='stats'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), title:ttl(P['제목']), date:P['발행일']?.date?.start||'',
         channel:sel(P['채널'])||'스레드', url:P['URL']?.url||'',
         views:P['조회수']?.number||0, likes:P['좋아요']?.number||0, replies:P['댓글']?.number||0, saves:P['저장']?.number||0,
@@ -8045,6 +8119,9 @@ function bind(){
   });
   document.querySelectorAll('[data-edit-cost]').forEach(el=>el.onclick=()=>costModal(el.dataset.editCost));
   document.querySelectorAll('[data-edit-action]').forEach(el=>el.onclick=()=>actionModal(el.dataset.editAction));
+  document.querySelectorAll('[data-edit-issue]').forEach(el=>el.onclick=()=>issueModal(el.dataset.editIssue));
+  document.querySelectorAll('[data-toggle-issue]').forEach(el=>el.onchange=()=>{ const x=(DB.issues||[]).find(r=>r.id===el.dataset.toggleIssue); if(!x) return;
+    x.state=el.checked?'해결':'미해결'; x.doneDate=el.checked?TODAY:''; x.dirty=true; save(); render(); if(el.checked) toast('해결로 표시했어요'); });
   document.querySelectorAll('[data-link-action]').forEach(el=>el.onclick=()=>linkTaskModal(el.dataset.linkAction));
   document.querySelectorAll('[data-newtask-action]').forEach(el=>el.onclick=()=>taskModal(null,'',el.dataset.newtaskAction));
   document.querySelectorAll('[data-edit-brand]').forEach(el=>el.onclick=()=>brandModal(el.dataset.editBrand));
@@ -8169,6 +8246,7 @@ function act(a){
   if(a==='ref-del') return deleteSelectedRefs();
   if(a==='cost-new') return costModal(null);
   if(a==='action-new') return actionModal(null);
+  if(a==='issue-new') return issueModal(null);
   if(a==='brand-new') return brandModal(null);
   if(a==='mem-add'){ DB.settings.members=[...readMembers(),{email:'',name:''}]; render(); return; }
   if(a==='mem-save'){
@@ -8214,7 +8292,7 @@ render();
 GAUTH.ready.finally(()=>{ bootSync(); });
 /* 다른 탭의 변경: Realtime이 연결되면 그 신호를 받고, 아니면 5초마다 변경분만 읽음 */
 let liveSince=null, pollTimer=null, rtClient=null;
-const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','order_refunds','oem_inquiries_yj','visit_stats_yj'];
+const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','order_refunds','kpi_issues','oem_inquiries_yj','visit_stats_yj'];
 function startPollLoop(){
   if(pollTimer) return;
   pollTimer=setInterval(()=>{ pollChanges().catch(()=>{}); }, POLL_MS);

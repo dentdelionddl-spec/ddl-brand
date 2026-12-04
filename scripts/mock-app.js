@@ -15,7 +15,7 @@ const ID_KEYS = {
   '21f72c37590f48dba49455f0c705b4ab': 'actions', '46b8ab2d1ddc47f7b5f8c0bfa4748ab9': 'config',
   'ae4c78c3a8324090b2617774d9ae3f01': 'refs', '691bda8c1aec4253964f2adda0e18c05': 'stats',
   'c0a051c168524e599f630c949a78f985': 'daily', 'b400cf41ae804765b1b15e3a4b004ba1': 'inquiries',
-  '22b96ecfb203408295a3f8755c6935b6': 'traffic', '185ddf6b74b93f6eb1abac1531a94407': 'refunds',
+  '22b96ecfb203408295a3f8755c6935b6': 'traffic', '2899b8488dd6a920e98084ececacfde2': 'issues', '185ddf6b74b93f6eb1abac1531a94407': 'refunds',
 };
 const KEY_IDS = Object.fromEntries(Object.entries(ID_KEYS).map(([k, v]) => [v, k]));
 
