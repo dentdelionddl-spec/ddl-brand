@@ -18,7 +18,7 @@ import {
 } from '../lib/pages.js';
 
 const DEFAULT_ORIGIN = 'https://ddl-brand.vercel.app';
-const SHARE_DBS = ['contents', 'tasks', 'sales', 'products', 'plans', 'costs', 'actions', 'refs', 'stats', 'daily', 'issues'];
+const SHARE_DBS = ['contents', 'tasks', 'sales', 'products', 'plans', 'costs', 'actions', 'refs', 'stats', 'daily', 'issues', 'items'];
 const EMBED_DBS = ['contents', 'tasks', 'plans'];
 const TRAFFIC_BRAND = 'factory';
 const INQ_PROPS = ['접수일시', '유입 경로', '진행 상태'];

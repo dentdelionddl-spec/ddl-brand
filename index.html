@@ -1842,6 +1842,35 @@ html body .modal .f input,html body .modal .f select,html body .modal .f textare
 .pct{display:inline-block;min-width:38px;font-weight:600}
 .pbar{display:inline-block;width:52px;height:6px;margin-left:10px;border-radius:999px;background:rgba(17,18,20,.08);overflow:hidden;vertical-align:middle}
 .pbar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+/* 제품별 판매 */
+#view .si-card .card__hd{flex-wrap:wrap;row-gap:6px}
+#view .si-btns{margin-left:auto;display:flex;gap:6px;flex:none}
+#view .si-tbl td{vertical-align:middle}
+#view .si-name{font-weight:600;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
+#view .si-sub{font-size:11.5px;color:var(--mut);margin-top:2px;white-space:normal;line-height:1.35}
+#view .si-rank{color:var(--mut);font-weight:600}
+#view .si-rank.is-top{color:var(--ink)}
+#view .si-more{display:flex;justify-content:center;padding:8px 0 4px}
+#view .si-man{border-top:1px solid var(--line);padding:12px 18px 4px}
+#view .si-man .eyebrow{margin-bottom:6px}
+#view .si-mrow{display:grid;grid-template-columns:48px 90px 1fr 64px 100px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px;cursor:pointer}
+#view .si-mrow:last-child{border-bottom:0}
+#view .si-mrow:hover{background:rgba(17,18,20,.03)}
+#view .si-md,#view .si-mc{color:var(--mut)}
+#view .si-mp{word-break:keep-all;overflow-wrap:anywhere}
+#view .si-mp em{font-style:normal;color:var(--mut);font-size:12px}
+#view .si-mq,#view .si-ma{text-align:right;font-variant-numeric:tabular-nums}
+#view .si-tbl th,#view .si-tbl td.num{white-space:nowrap}
+@media(max-width:760px){
+  #view .si-card .card__hd{flex-wrap:wrap !important}
+  #view .si-btns{margin-left:0;flex:1 1 100%;width:100%}
+  #view .si-btns .btn{flex:1}
+  #view .si-tbl .si-c-pct,#view .si-tbl .si-c-mon{display:none}
+  #view .si-tbl th:first-child,#view .si-tbl td:first-child{padding-right:4px !important;width:28px}
+  #view .si-tbl td,#view .si-tbl th{padding-left:8px;padding-right:8px}
+  #view .si-mrow{grid-template-columns:42px 1fr auto;grid-template-areas:"d p q" "d c a";row-gap:2px}
+  #view .si-md{grid-area:d}#view .si-mc{grid-area:c;font-size:12px}#view .si-mp{grid-area:p}#view .si-mq{grid-area:q}#view .si-ma{grid-area:a;font-size:12px;color:var(--mut)}
+}
 .trend{padding:6px 20px 14px}
 .trend__r{display:grid;grid-template-columns:36px minmax(0,1fr) 110px;gap:14px;align-items:center;padding:9px 0;border-top:1px solid var(--line2)}
 .trend__r:first-child{border-top:0}
@@ -3326,7 +3355,8 @@ const NOTION_DB={
   stats:'691bda8c1aec4253964f2adda0e18c05',
   daily:'c0a051c168524e599f630c949a78f985', /* 일별 매출 (유통사별) */
   refunds:'185ddf6b74b93f6eb1abac1531a94407', /* 주문 단위 취소·반품·교환 (관리자만) */
-  issues:'2899b8488dd6a920e98084ececacfde2' /* KPI 탭 문제 해결 */
+  issues:'2899b8488dd6a920e98084ececacfde2', /* KPI 탭 문제 해결 */
+  items:'5a1e5172e0b04c7f9d3b8c2a61f4e7d9' /* 매출·손익 탭 제품별 판매 (쇼피파이 자동 + 직접 입력) */
 };
 const PROXY_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/notion'
@@ -3334,6 +3364,9 @@ const PROXY_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
 const PERF_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/threads-performance'
   : 'https://ddl-brand.vercel.app/api/threads-performance';
+const SHOP_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
+  ? location.origin+'/api/shopify-sync'
+  : 'https://ddl-brand.vercel.app/api/shopify-sync';
 const ADS_URL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)
   ? location.origin+'/api/meta-ads'
   : 'https://ddl-brand.vercel.app/api/meta-ads';
@@ -3343,13 +3376,13 @@ const blank = () => ({
   v:1,
   settings:{ workerUrl:PROXY_URL, db:{...NOTION_DB}, lastSync:null },
   brands: JSON.parse(JSON.stringify(SEED_BRANDS)),
-  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[], refunds:[], issues:[]
+  contents:[], tasks:[], sales:[], products:[], plans:[], costs:[], actions:[], refs:[], stats:[], daily:[], refunds:[], issues:[], items:[]
 });
 
 let DB = blank();
 try{ const me=JSON.parse(store.get(KEY+':me')||'null'); if(typeof me==='string') DB.settings.me=me; }catch(e){}
 let dataGen=0;
-for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues']) if(!Array.isArray(DB[k])) DB[k]=[];
+for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues','items']) if(!Array.isArray(DB[k])) DB[k]=[];
 if(!DB.settings) DB.settings=blank().settings;
 if(!DB.settings.db) DB.settings.db={...NOTION_DB};
 if(DB.settings.dbv!==3){ DB.settings.db={...DB.settings.db, ...NOTION_DB}; DB.settings.dbv=3; }
@@ -3371,7 +3404,7 @@ for(const k of ['plans','costs','actions']) if(!Array.isArray(DB[k])) DB[k]=[];
 for(const c of DB.contents){ if(TYPE_ALIAS[c.type]){ c.type=TYPE_ALIAS[c.type]; c.dirty=true; } }
 for(const pl of DB.plans){ if(!pl.kind){ pl.kind='영상'; pl.dirty=true; } }
 for(const pl of DB.plans){ if(pl.asset==='필요 없음'){ pl.asset='텍스트만'; pl.dirty=true; } }
-for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','issues']){
+for(const k of ['contents','tasks','sales','products','plans','costs','actions','refs','issues','items']){
   const seen=new Set();
   DB[k]=(DB[k]||[]).filter(r=>{ if(!r.notionId) return true; if(seen.has(r.notionId)) return false; seen.add(r.notionId); return true; });
 }
@@ -3390,7 +3423,7 @@ const isReady=()=>LOAD.state==='ready';
    서버에서 성공적으로 읽은 데이터만 저장한다. 기본값(SEED_BRANDS 등)·아직 저장 안 된 수정은 절대 넣지 않는다.
    다시 열면 이 캐시를 바로 보여주고(쓰기 잠금), 최신 데이터가 오면 조용히 바꿔 끼운다. */
 const SNAP_V=1, SNAP_MAX_AGE=7*24*3600*1000;
-const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues'];
+const SNAP_ARR=['contents','tasks','sales','products','plans','costs','actions','refs','stats','daily','refunds','issues','items'];
 let serverBrands=false, snapTimer=null;
 function snapKey(){
   const h=str=>{ let x=5381; for(const c of String(str)) x=((x<<5)+x+c.charCodeAt(0))|0; return (x>>>0).toString(36); };
@@ -3530,7 +3563,7 @@ const refOf=d=>Number(d&&d.cancel||0)+Number(d&&d.ret||0)+Number(d&&d.exch||0);
 const netOf=d=>Number(d&&d.amount||0)-refOf(d);
 /* ---------- 주문 단위 취소·반품·교환 (DB.refunds) ----------
    날짜 키는 주문일. 상태 예정·완료·철회(철회는 합계에서 뺌). 일별 칸(cancel·ret·exch)은 그대로 두고 대조만 함 */
-let REFUNDS_ERR='', ISSUES_ERR='';
+let REFUNDS_ERR='', ISSUES_ERR='', ITEMS_ERR='';
 const kstToday=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
 const refundsOf=(bid,ym)=>(DB.refunds||[]).filter(o=>o.brandId===bid&&inMonth(o.date,ym));
 const canOrderRefunds=()=>hasAuth() && !SHARE_KEY && !EMBED;
@@ -3687,7 +3720,7 @@ function render(){
     UI.brand=sb.id; UI.mTab='brands'; UI.mBrand=sb.id; UI.mine=false;
     if(!['calendar','kpi','tasks','plans','ads','sales','products'].includes(UI.tab)) UI.tab='calendar';
   }
-  scheduleAds();
+  scheduleAds(); scheduleShopSync();
   if(!EMBED && isMobile()) return renderMobile();
   const pv=document.getElementById('view'), pageKey=UI.brand+'|'+UI.tab;
   const keepTop = (pv && window.__pageKey===pageKey) ? pv.scrollTop : 0;
@@ -5969,6 +6002,122 @@ function plOf(bid,ym){
   const gp=gross-vat-cogs, opex=fee+ship+other, op=gp-opex;
   return {gross,cogs,dCogs,cogsRows,vat,vatAuto,vatRows,expRows,fee,dFee,ship,dShip,other,gp,opex,op};
 }
+/* ---------- 제품별 판매 (DB.items) ----------
+   쇼피파이 주문은 서버(api/shopify-sync)가 넣고, 다른 채널은 직접 입력. 수량·금액은 취소·환불 뺀 값 */
+const SHOP_BRANDS={vivicate:'VIVICATE', aube:'AUBE SEOUL'};
+const SHOP={ st:{}, busy:{} }; /* st[bid] = {at, configured, error, added, updated} */
+const siName=s=>String(s||'').replace(/\s+/g,' ').trim();
+const itemsOf=bid=>(DB.items||[]).filter(x=>x.brandId===bid && Number(x.qty) && x.date);
+function siGroup(list){
+  const m=new Map();
+  for(const x of list){
+    const k=siName(x.product).toLowerCase(); if(!k) continue;
+    const g=m.get(k)||{name:siName(x.product), qty:0, amount:0, ch:{}, last:''};
+    g.qty+=Number(x.qty||0); g.amount+=Number(x.amount||0);
+    if(x.channel) g.ch[x.channel]=(g.ch[x.channel]||0)+Number(x.qty||0);
+    if(x.date>g.last) g.last=x.date;
+    m.set(k,g);
+  }
+  return [...m.values()].sort((a,b)=>b.qty-a.qty||b.amount-a.amount||a.name.localeCompare(b.name,'ko'));
+}
+async function shopSync(b, manual){
+  if(!SHOP_BRANDS[b.id] || SHOP.busy[b.id] || !hasAuth()) return;
+  SHOP.busy[b.id]=true; if(manual) render();
+  try{
+    const { res, json }=await authedPost(SHOP_URL,{brandId:b.id, brandName:b.name||''});
+    if(res.status===401) needLogin(json&&json.message);
+    if(!res.ok) throw new Error(json.message||'쇼피파이 주문을 불러오지 못했습니다');
+    SHOP.st[b.id]={at:Date.now(), ...json};
+    if(json.configured && (json.added||json.updated)) await pullAll(true);
+    if(manual) toast(json.configured?(json.added||json.updated?`쇼피파이 주문 ${json.added+json.updated}줄을 반영했어요`:'새로 들어온 쇼피파이 주문이 없어요'):'쇼피파이 연결 정보가 아직 없어요',2200);
+  }catch(e){ SHOP.st[b.id]={at:Date.now(), error:e.message||String(e)}; if(manual) toast(SHOP.st[b.id].error,2600); }
+  finally{ SHOP.busy[b.id]=false; if(UI.tab==='sales' && UI.brand===b.id) render(); }
+}
+/* 매출·손익 탭을 열면 30분에 한 번 자동으로 쇼피파이 주문을 맞춤 */
+function scheduleShopSync(){
+  if(UI.tab!=='sales' || ITEMS_ERR) return;
+  const b=brandOf(UI.brand); if(!b || !SHOP_BRANDS[b.id]) return;
+  const st=SHOP.st[b.id]; if(st && Date.now()-st.at<(st.error?120000:1800000)) return;
+  setTimeout(()=>shopSync(b,false),0);
+}
+function itemsCard(b,ym){
+  if(ITEMS_ERR) return `<section class="card"><div class="card__hd"><h3>제품별 판매</h3></div><div class="card__bd"><div class="empty" style="border:1px dashed var(--line);border-radius:8px">제품별 판매 저장 표가 아직 준비되지 않았어요.</div></div></section>`;
+  const all=itemsOf(b.id), endD=ym+'-31';
+  const mon=all.filter(x=>inMonth(x.date,ym)), cum=all.filter(x=>x.date<=endD);
+  const view=UI.siView==='cum'?'cum':'month';
+  const groups=siGroup(view==='cum'?cum:mon);
+  const monQty=new Map(siGroup(mon).map(g=>[g.name.toLowerCase(),g.qty]));
+  const tQ=groups.reduce((a,g)=>a+g.qty,0), tA=groups.reduce((a,g)=>a+g.amount,0);
+  const top=groups[0]?.qty||1;
+  const shown=UI.siAll?groups:groups.slice(0,10);
+  const shop=!!SHOP_BRANDS[b.id], st=SHOP.st[b.id]||{}, busy=!!SHOP.busy[b.id];
+  const hh=t=>{ const d=new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
+  const shopNote=!shop?'':busy?'쇼피파이 주문 불러오는 중…'
+    :st.error?`쇼피파이를 불러오지 못했어요 (${st.error})`
+    :st.configured===false?'쇼피파이 연결 전이에요. 연결되면 주문이 자동으로 들어와요'
+    :st.at?`쇼피파이 주문은 자동으로 들어와요 · ${hh(st.at)} 확인`:'쇼피파이 주문은 자동으로 들어와요';
+  const chTxt=g=>Object.entries(g.ch).sort((a,b)=>b[1]-a[1]).map(([c,q])=>`${c} ${q}`).join(' · ');
+  const manual=mon.filter(x=>x.src!=='쇼피파이').sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:0);
+  return `<section class="card si-card">
+    <div class="card__hd"><h3>제품별 판매</h3>
+      <div class="pv-seg si-seg"><button type="button" class="${view==='month'?'is-on':''}" data-siview="month">${Number(ym.slice(5))}월</button><button type="button" class="${view==='cum'?'is-on':''}" data-siview="cum">누적</button></div>
+      <span class="eyebrow">${groups.length}개 제품 · ${tQ.toLocaleString()}개</span>
+      <span class="si-btns">${shop&&hasAuth()?`<button class="btn btn--sm" data-shopsync ${busy?'disabled':''}>${busy?'불러오는 중…':'쇼피파이 불러오기'}</button>`:''}
+      <button class="btn btn--sm" data-item-new>판매 입력</button></span></div>
+    ${groups.length?`<table class="dt si-tbl">
+      <colgroup><col style="width:44px"><col><col style="width:${view==='cum'?84:96}px">${view==='cum'?'<col style="width:84px">':''}<col style="width:120px"><col style="width:22%"></colgroup>
+      <thead><tr><th class="num">#</th><th>제품</th><th class="num">${view==='cum'?'누적 수량':'수량'}</th>${view==='cum'?`<th class="num si-c-mon">${Number(ym.slice(5))}월</th>`:''}<th class="num">${view==='cum'?'누적 금액':'금액'}</th><th class="num si-c-pct">비중</th></tr></thead>
+      <tbody>${shown.map((g,i)=>`<tr>
+        <td class="num si-rank ${i<3?'is-top':''}">${i+1}</td>
+        <td><div class="si-name">${esc(g.name)}</div>${chTxt(g)?`<div class="si-sub">${esc(chTxt(g))}${view==='cum'&&g.last?` · 최근 ${Number(g.last.slice(5,7))}/${Number(g.last.slice(8))}`:''}</div>`:''}</td>
+        <td class="num"><b>${g.qty.toLocaleString()}</b></td>
+        ${view==='cum'?`<td class="num si-c-mon">${(monQty.get(g.name.toLowerCase())||0).toLocaleString()}</td>`:''}
+        <td class="num">${won(g.amount)}</td>
+        <td class="num si-c-pct"><span class="pct">${tQ?Math.round(g.qty/tQ*100)+'%':'—'}</span><span class="pbar"><i style="width:${g.qty/top*100}%"></i></span></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td></td><td>합계</td><td class="num">${tQ.toLocaleString()}</td>${view==='cum'?`<td class="num si-c-mon">${mon.reduce((a,x)=>a+Number(x.qty||0),0).toLocaleString()}</td>`:''}<td class="num">${won(tA)}</td><td class="si-c-pct"></td></tr></tfoot>
+    </table>
+    ${groups.length>10?`<div class="si-more"><button type="button" class="btn btn--ghost btn--sm" data-siall>${UI.siAll?'상위 10개만 보기':`전체 ${groups.length}개 보기`}</button></div>`:''}`
+    :`<div class="card__bd"><div class="empty" style="border:1px dashed var(--line);border-radius:8px">${view==='cum'?'아직 판매 기록이 없어요':'이 달 판매 기록이 없어요'}. ${shop?'쇼피파이 주문은 자동으로 들어오고, ':''}다른 채널은 '판매 입력'으로 적어요.</div></div>`}
+    ${manual.length?`<div class="si-man"><div class="eyebrow">직접 입력 ${manual.length}건 · 눌러서 고치기</div>
+      ${manual.map(x=>`<div class="si-mrow" data-edit-item="${x.id}"><span class="si-md">${Number(x.date.slice(5,7))}/${Number(x.date.slice(8))}</span><span class="si-mc">${esc(x.channel||'')}</span><span class="si-mp">${esc(x.product)}${x.option?` <em>${esc(x.option)}</em>`:''}</span><span class="si-mq">${Number(x.qty).toLocaleString()}개</span><span class="si-ma">${won(x.amount)}</span></div>`).join('')}</div>`:''}
+    <div class="dt__note">수량·금액은 취소·환불을 뺀 값 · 금액은 할인 뺀 결제 금액(부가세 포함)${shopNote?' · '+esc(shopNote):''}</div>
+  </section>`;
+}
+function itemModal(id){
+  const b=brandOf(UI.brand); if(!b) return;
+  const isNew=!id;
+  const chs=(b.channels||[]).filter(c=>c!=='쇼피파이'||!SHOP_BRANDS[b.id]);
+  const defDate=ymOf(today)===UI.ym?TODAY:UI.ym+'-01';
+  const x=isNew? {id:uid(),brandId:b.id,date:defDate,channel:chs[0]||'',product:'',option:'',qty:1,amount:0,src:'직접',order:''}
+               : (DB.items||[]).find(r=>r.id===id);
+  if(!x) return;
+  const names=[...new Set([...DB.products.filter(p=>p.brandId===b.id&&p.name).map(p=>siName(p.name)), ...itemsOf(b.id).map(r=>siName(r.product))])].sort((a,c)=>a.localeCompare(c,'ko'));
+  const chList=chs.includes(x.channel)||!x.channel?chs:[...chs,x.channel];
+  modal({
+    title:isNew?'판매 입력':'판매 고치기',
+    body:`<div class="row2">
+        <label class="f"><span>날짜</span><input type="date" id="si_date" value="${esc(x.date||'')}" /></label>
+        <label class="f"><span>채널</span><select id="si_ch">${chList.map(c=>`<option ${c===x.channel?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
+      </div>
+      <label class="f"><span>제품</span><input type="text" id="si_prod" list="si_names" value="${esc(x.product||'')}" placeholder="제품 탭 이름에서 고르거나 직접 입력" /></label>
+      <datalist id="si_names">${names.map(n=>`<option value="${esc(n)}"></option>`).join('')}</datalist>
+      <label class="f"><span>옵션 (선택)</span><input type="text" id="si_opt" value="${esc(x.option||'')}" placeholder="골드 / 13호" /></label>
+      <div class="row2">
+        <label class="f"><span>수량</span><input type="text" id="si_qty" inputmode="numeric" value="${Number(x.qty||0)||''}" /></label>
+        <label class="f"><span>금액 <em class="sv-why-na">비우면 제품 탭 판매가 × 수량</em></span><input type="text" id="si_amt" inputmode="numeric" value="${x.amount?won(x.amount):''}" /></label>
+      </div>`,
+    onSave:()=>{
+      const prod=siName($('#si_prod').value); if(!prod){ toast('제품을 입력하세요'); return false; }
+      const qty=Number(String($('#si_qty').value).replace(/[^\d.-]/g,''))||0; if(!qty){ toast('수량을 입력하세요'); return false; }
+      const date=$('#si_date').value; if(!date){ toast('날짜를 입력하세요'); return false; }
+      let amt=Number(String($('#si_amt').value).replace(/[^\d.-]/g,''))||0;
+      if(!amt){ const p=DB.products.find(p=>p.brandId===b.id && siName(p.name).toLowerCase()===prod.toLowerCase()); if(p&&Number(p.price)) amt=Number(p.price)*qty; }
+      Object.assign(x,{product:prod, option:$('#si_opt').value.trim(), channel:$('#si_ch').value, date, qty, amount:amt, src:'직접', dirty:true});
+      if(isNew){ DB.items=DB.items||[]; DB.items.push(x); }
+    },
+    onDelete:isNew?null:()=>{ notionDrop((DB.items||[]).find(r=>r.id===id)); DB.items=(DB.items||[]).filter(r=>r.id!==id); }
+  });
+}
 function salesView(){
   const b=brandOf(UI.brand), ym=UI.ym, chs=monthChannels(b.id,ym);
   const old=ch=>isOldCh(b.id,ch)?' <small class="sv-old">지운 채널</small>':'';
@@ -6063,6 +6212,8 @@ function salesView(){
         <div class="sv-stack">${chs.map((ch,i)=>{const v=dayAmt(b.id,ds,ch); return v?`<i style="height:${v/dmax*100}%;background:${cc(i)}"></i>`:'';}).join('')}</div>
         <span class="${wd(ds)===0?'sun':''}${d===1||d%5===0?' k5':''}">${d}</span></div>`; }).join('')}</div>
   </section>
+
+  ${itemsCard(b,ym)}
 
   <section class="card sv-card">
     <div class="card__hd"><h3>일별 · 유통사별 입력</h3>
@@ -7525,7 +7676,7 @@ function brandModal(id,group){
     },
     onDelete:isNew?null:()=>{
       DB.brands=DB.brands.filter(x=>x.id!==id);
-      ['contents','tasks','sales','products','plans','costs','actions','refs','issues'].forEach(k=>{
+      ['contents','tasks','sales','products','plans','costs','actions','refs','issues','items'].forEach(k=>{
         notionDrop(...DB[k].filter(r=>r.brandId===id));
         DB[k]=DB[k].filter(r=>r.brandId!==id);
       });
@@ -7605,6 +7756,12 @@ const KIND={
       ...(a.memo?{'메모':{rich_text:[{text:{content:a.memo}}]}}:{}),
       '연결업무':{rich_text:[{text:{content:(a.taskIds||[]).join(',')}}]},
       '로컬ID':{rich_text:[{text:{content:a.id}}]} }) },
+  items:{ db:'items',
+    props:x=>({ '제품':{title:[{text:{content:x.product||''}}]}, '옵션':{rich_text:[{text:{content:x.option||''}}]},
+      '브랜드':{select:{name:brandOf(x.brandId)?.name||''}}, '채널':{select:x.channel?{name:x.channel}:null},
+      '날짜':x.date?{date:{start:x.date}}:{date:null}, '수량':{number:Number(x.qty||0)}, '금액':{number:Number(x.amount||0)},
+      '출처':{select:{name:x.src||'직접'}}, '주문번호':{rich_text:[{text:{content:x.order||''}}]},
+      '로컬ID':{rich_text:[{text:{content:x.id}}]} }) },
   issues:{ db:'issues',
     props:x=>({ '문제':{title:[{text:{content:x.title||''}}]}, '브랜드':{select:{name:brandOf(x.brandId)?.name||''}},
       '월':{rich_text:[{text:{content:x.ym||''}}]}, '상태':{select:{name:x.state||'미해결'}},
@@ -7878,7 +8035,7 @@ async function pullBrands(strict){
   try{ applyConfig(await api({action:'query', database_id:dbId})); }
   catch(e){ if(strict) throw e; }
 }
-const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',refunds:'주문별 환불',plans:'기획',actions:'액션플랜',issues:'문제 해결',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
+const KIND_LABEL={contents:'콘텐츠',tasks:'업무',sales:'매출',daily:'일별 매출',refunds:'주문별 환불',plans:'기획',actions:'액션플랜',issues:'문제 해결',items:'제품별 판매',stats:'성과',refs:'레퍼런스',costs:'비용',products:'제품'};
 /* 노션 읽기는 한 번에 하나만 — 이미 읽는 중이면 그 결과를 같이 기다림 */
 let __pulling=null, __lastPull=0;
 function pullAll(quiet){
@@ -7903,7 +8060,7 @@ async function __pullAll(quiet, pre, opt){
   const gen=dataGen;
   const s=DB.settings;
   let n=0;
-  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds','issues'].map(k=>DB[k]));
+  const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds','issues','items'].map(k=>DB[k]));
   const before=snap();
   const txt=p=>p?.rich_text?.[0]?.plain_text||'';
   /* 여분 저장칸(properties)에 그대로 저장된 글은 plain_text 없이 text.content만 있음 */
@@ -7924,6 +8081,7 @@ const brandByName=nm=>{
   const __res = pre || {};
   const __err={}; let __first=null;
   const __fail=(k,e)=>{ if(k==='issues'){ ISSUES_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 문제 해결 표도 선택 */
+    if(k==='items'){ ITEMS_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 제품별 판매 표도 선택 */
     if(k==='refunds'){ REFUNDS_ERR=String((e&&e.message)||e||'표 없음'); return; } /* 주문별 환불 표는 선택: 없거나 못 읽어도 화면은 그대로 */
     if(e&&e.status===403&&(SHARE_KEY||EMBED)) return; /* 보기 전용 링크는 일부 표를 못 읽는 게 정상 */ __err[k]=String((e&&e.message)||e); if(!__first) __first=e; };
   let __newSince=null;
@@ -7974,6 +8132,7 @@ const brandByName=nm=>{
     const res = __res[kind]; if(!res) continue;
     if(kind==='refunds') REFUNDS_ERR='';
     if(kind==='issues') ISSUES_ERR='';
+    if(kind==='items') ITEMS_ERR='';
     const seen=new Set((res.results||[]).filter(pg=>!pg.archived).map(pg=>pg.id));
     if(full) DB[kind]=DB[kind].filter(r=>!r.notionId || seen.has(r.notionId) || r.dirty || r._writing);
     for(const id of (res.deleted||[])) DB[kind]=DB[kind].filter(r=>r.notionId!==id && r.id!==id || r.dirty || r._writing);
@@ -8022,6 +8181,9 @@ const brandByName=nm=>{
         title:ttl(P['액션플랜']), goal:P['목표치']?.number??'', cur:P['현재치']?.number??'',
         unit:txt(P['단위']), memo:txt(P['메모']),
         taskIds:txt(P['연결업무']).split(',').map(x=>x.trim()).filter(Boolean)}); }
+      if(kind==='items'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), product:ttl(P['제품']), option:rtx(P['옵션']),
+        channel:sel(P['채널']), date:P['날짜']?.date?.start||'', qty:Number(P['수량']?.number||0), amount:Number(P['금액']?.number||0),
+        src:sel(P['출처'])||'직접', order:rtx(P['주문번호']), ext:rtx(P['외부id'])}); }
       if(kind==='issues'){ Object.assign(rec,{brandId:brandByName(sel(P['브랜드'])), ym:rtx(P['월']),
         title:ttl(P['문제']), state:sel(P['상태'])||'미해결', detail:rtx(P['상세']), cause:rtx(P['원인']), fix:rtx(P['해결']),
         owners:rtx(P['담당']).split(',').map(x=>x.trim()).filter(Boolean), due:P['마감']?.date?.start||'', doneDate:P['해결일']?.date?.start||'',
@@ -8192,6 +8354,11 @@ function bind(){
   });
   /* 일별 입력표: 전체 / 유통사 버튼 */
   document.querySelectorAll('[data-svch]').forEach(el=>el.onclick=()=>{ UI.svCh=el.dataset.svch; saveUI(); render(); });
+  document.querySelectorAll('[data-siview]').forEach(el=>el.onclick=()=>{ UI.siView=el.dataset.siview; saveUI(); render(); });
+  document.querySelectorAll('[data-siall]').forEach(el=>el.onclick=()=>{ UI.siAll=!UI.siAll; saveUI(); render(); });
+  document.querySelectorAll('[data-item-new]').forEach(el=>el.onclick=()=>itemModal(null));
+  document.querySelectorAll('[data-edit-item]').forEach(el=>el.onclick=()=>itemModal(el.dataset.editItem));
+  document.querySelectorAll('[data-shopsync]').forEach(el=>el.onclick=()=>{ const b=brandOf(UI.brand); if(b) shopSync(b,true); });
   /* 일별·유통사별 매출 입력 */
   document.querySelectorAll('[data-day]').forEach(el=>{
     el.onfocus=()=>{ el.value=el.value.replace(/[^\d.-]/g,''); el.select(); };
@@ -8312,7 +8479,7 @@ render();
 GAUTH.ready.finally(()=>{ bootSync(); });
 /* 다른 탭의 변경: Realtime이 연결되면 그 신호를 받고, 아니면 5초마다 변경분만 읽음 */
 let liveSince=null, pollTimer=null, rtClient=null;
-const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','order_refunds','kpi_issues','oem_inquiries_yj','visit_stats_yj'];
+const RT_TABLES=['content_calendar','weekly_plan','sales','products','content_plans','costs','action_plan','app_settings','references','threads_performance','daily_sales','order_refunds','kpi_issues','sales_items','oem_inquiries_yj','visit_stats_yj'];
 function startPollLoop(){
   if(pollTimer) return;
   pollTimer=setInterval(()=>{ pollChanges().catch(()=>{}); }, POLL_MS);
