@@ -3513,8 +3513,9 @@ const BRAND_GROUPS=[{k:'brand',label:'브랜드',josa:'로',sub:'가'},{k:'facto
 const groupOf=k=>BRAND_GROUPS.find(g=>g.k===k)||BRAND_GROUPS[0];
 const brandGroup=b=>{ if(!b) return 'brand'; if(b.group) return groupOf(b.group).k; return b.id==='factory'?'factory':'brand'; };
 const isFactoryBrand=b=>!!b && brandGroup(b)==='factory';
-/* 왼쪽 메뉴는 한 번에 한 묶음만 열림. 따로 고른 적 없으면 지금 보는 곳의 묶음 */
-const navOpenKey=()=> typeof UI.navOpen==='string' ? UI.navOpen : (brandOf(UI.brand)&&UI.brand!=='ddl' ? brandGroup(brandOf(UI.brand)) : 'brand');
+/* 왼쪽 메뉴 묶음은 각각 따로 열고 닫음 (기본 열림) */
+const NAV_UI={brand:'navBrands',factory:'navFactory',goods:'navGoods'};
+const navIsOpen=k=>UI[NAV_UI[k]]!==false;
 const hueBg=(h,l=45)=>`hsl(${h} 42% ${l}%)`;
 
 /* 홈 = DDL 페이지 (전체 브랜드 화면은 쓰지 않음) */
@@ -3809,8 +3810,8 @@ function sideNav(){
         return item(`data-brand="${br.id}"`, br.name, '', UI.brand===br.id, meta);
       }).join('')}
       </div>` : '';
-      const openK=navOpenKey(), ic={brand:ICON.tag,factory:ICON.factory,goods:ICON.goods};
-      return BRAND_GROUPS.map(g=>grp('nav-g-'+g.k,g.label,ic[g.k],all.filter(br=>brandGroup(br)===g.k),openK===g.k)).join('');
+      const ic={brand:ICON.tag,factory:ICON.factory,goods:ICON.goods};
+      return BRAND_GROUPS.map(g=>grp('nav-g-'+g.k,g.label,ic[g.k],all.filter(br=>brandGroup(br)===g.k),navIsOpen(g.k))).join('');
     })()}
     <div class="snav__ft">
       ${item('data-act="me"', GAUTH.token?(GAUTH.member||GAUTH.email.split('@')[0])+' · 계정':(DB.settings.me?('나 · '+DB.settings.me):'담당자 선택'), avatarHtml(), false)}
@@ -4336,8 +4337,8 @@ function mDrawer(tab){
         ${ddl?item('ddl','DDL',ICON.home):''}
         ${item('tasks','업무',ICON.check,String(open),true)}
         ${item('cal','캘린더',ICON.cal)}
-        ${(()=>{ const openK=navOpenKey(), ic={brand:ICON.tag,factory:ICON.factory,goods:ICON.goods}; return BRAND_GROUPS.map(g=>[g.k,g.label,ic[g.k],list.filter(br=>brandGroup(br)===g.k)]).filter(g=>g[3].length).map(([k,label,icon,l])=>`<button class="snav__i snav__grp" data-mnavbrands="${k}" aria-expanded="${openK===k}">${icon}<span class="snav__l">${label}</span>${ICON.chev}</button>
-        <div class="snav__sub" ${openK===k?'':'hidden'}>${l.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>`).join(''); })()}
+        ${(()=>{ const ic={brand:ICON.tag,factory:ICON.factory,goods:ICON.goods}; return BRAND_GROUPS.map(g=>[g.k,g.label,ic[g.k],list.filter(br=>brandGroup(br)===g.k)]).filter(g=>g[3].length).map(([k,label,icon,l])=>`<button class="snav__i snav__grp" data-mnavbrands="${k}" aria-expanded="${navIsOpen(k)}">${icon}<span class="snav__l">${label}</span>${ICON.chev}</button>
+        <div class="snav__sub" ${navIsOpen(k)?'':'hidden'}>${l.map(br=>{ const {goal,actual}=totals(br.id,UI.ym); return item(br.id, br.name, '', goal?Math.round(actual/goal*100)+'%':''); }).join('')}</div>`).join(''); })()}
       </div>
       <div class="mdr__ft">
         <button class="snav__i mdr__me" data-act="me" aria-current="false">${avatarHtml()}<span class="snav__l">${esc(acct)}</span></button>
@@ -4387,8 +4388,8 @@ function renderMobile(){
     saveUI(); render();
   });
   document.querySelectorAll('[data-mnavbrands]').forEach(el=>el.onclick=()=>{
-    const k=el.dataset.mnavbrands; UI.navOpen = navOpenKey()===k ? '' : k; saveUI();
-    document.querySelectorAll('[data-mnavbrands]').forEach(b=>{ const on=b.dataset.mnavbrands===UI.navOpen; b.setAttribute('aria-expanded',String(on)); const sub=b.nextElementSibling; if(sub) sub.hidden=!on; });
+    const k=el.dataset.mnavbrands, open=!navIsOpen(k); UI[NAV_UI[k]]=open; saveUI();
+    el.setAttribute('aria-expanded',String(open)); const sub=el.nextElementSibling; if(sub) sub.hidden=!open;
   });
   document.querySelectorAll('.mdrawer [data-act="me"]').forEach(el=>el.addEventListener('click',()=>setDrawer(false)));
   document.querySelectorAll('[data-mfilter]').forEach(el=>el.onclick=()=>{ UI.mFilter=el.dataset.mfilter; saveUI(); render(); });
@@ -8421,7 +8422,7 @@ function bindThreadsPerformance(){
 function act(a){
   if(a==='me') return meModal();
   if(a==='mine'){ if(!DB.settings.me) return meModal(); UI.mine=!myFilter(); saveUI(); render(); return; }
-  if(a.startsWith('nav-g-')){ const k=a.slice(6); UI.navOpen = navOpenKey()===k ? '' : k; saveUI(); render(); return; }
+  if(a.startsWith('nav-g-')){ const k=a.slice(6); if(NAV_UI[k]){ UI[NAV_UI[k]]=!navIsOpen(k); saveUI(); render(); } return; }
   if(a==='go-summary'){ UI.tab='calendar'; saveUI(); render(); return; }
   if(a==='home'){ if(SHARE_KEY) return; UI.brand=HOME_BRAND(); UI.tab='calendar'; UI.ym=ymOf(today); saveUI(); render(); return; }
   if(a==='task-new') return taskModal(null);
