@@ -8073,7 +8073,7 @@ async function __pullAll(quiet, pre, opt){
   let n=0;
   const snap=()=>JSON.stringify(['contents','tasks','sales','products','plans','costs','actions','refs','daily','refunds','issues','items'].map(k=>DB[k]));
   const before=snap();
-  const txt=p=>p?.rich_text?.[0]?.plain_text||'';
+  const txt=p=>(p?.rich_text||[]).map(x=>x?.plain_text??x?.text?.content??'').join(''); /* 앱이 쓴 값은 plain_text 없이 text.content만 있음 */
   /* 여분 저장칸(properties)에 그대로 저장된 글은 plain_text 없이 text.content만 있음 */
   const rtx=p=>(p?.rich_text||[]).map(x=>x?.plain_text??x?.text?.content??'').join('');
   const sel=p=>p?.select?.name||'';
