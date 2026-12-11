@@ -3174,6 +3174,10 @@ html body .thrpk__i--x{opacity:.5}
 html body .thrpk__hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
 html body .thrpk__s{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 html body .thrpk__why{font-size:12px;color:var(--mut)}
+html body .thrpk__plan{margin-top:2px;padding:8px 10px;border-radius:8px;background:var(--line2);font-size:12.5px;line-height:1.55;display:grid;gap:3px;color:var(--ink)}
+html body .thrpk__plan b{display:inline-block;min-width:64px;margin-right:6px;color:var(--mut);font-weight:600}
+html body .thrpk__hook{font-weight:600}
+html body .thrpk__sec{font-size:12px;color:var(--mut);margin:10px 0 2px;font-weight:600}
 html body .thrpk__x{display:flex;gap:6px;align-items:center}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
 html body input.dd-in,html body .modal .f input.dd-in:not([type=checkbox]):not([type=file]),html body #view input.dd-in:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-right:32px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2346484f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:10px 6px !important}
@@ -5635,21 +5639,29 @@ function thrPicksModal(){
   if(!c||(!c.loading&&!c.data&&!c.err&&!c.missing)){ thrBoardLoad(week).then(()=>{ if($('#layer [data-thrpk]')) thrPicksModal(); }); }
   const picks=((c&&c.data&&c.data.picks)||[]).filter(x=>x.brand===key);
   const main=picks.filter(x=>!x.is_reserve||x.status==='빼기');
+  const reserve=picks.filter(x=>x.is_reserve&&x.status!=='빼기');
+  const pkRow=(x,n)=>`<div class="thrpk__i ${x.status==='빼기'?'thrpk__i--x':''}">
+        <div class="thrpk__hd"><b>${n} @${esc(String(x.handle||'').replace(/^@/,''))}</b>${x.purpose?`<span class="tag">${esc(x.purpose)}</span>`:''}<em>좋아요 ${esc(x.likes||'-')} · 점수 ${x.score??'-'}</em>
+          ${x.post_url?`<a href="${esc(x.post_url)}" target="_blank" rel="noopener" style="margin-left:auto">원문</a>`:''}</div>
+        ${x.summary?`<div class="thrpk__s">${esc(x.summary)}</div>`:''}
+        ${x.pick_reason?`<div class="thrpk__why">고른 이유: ${esc(x.pick_reason)}</div>`:''}
+        ${x.plan&&(x.plan.topic||x.plan.approach||x.plan.hook)?`<div class="thrpk__plan">
+          ${x.plan.date?`<div><b>발행일</b>${esc(String(x.plan.date).slice(5).replace('-','/'))}</div>`:''}
+          ${x.plan.topic?`<div><b>주제</b>${esc(x.plan.topic)}</div>`:''}
+          ${x.plan.approach?`<div><b>쓰는 방식</b>${esc(x.plan.approach)}</div>`:''}
+          ${x.plan.hook?`<div class="thrpk__hook"><b>예상 첫 줄</b>“${esc(x.plan.hook)}”</div>`:''}
+        </div>`:`<div class="thrpk__why" style="color:#b42318">글 계획(주제·쓰는 방식·예상 첫 줄)이 아직 없습니다</div>`}
+        ${x.structure?`<div class="thrpk__why">훅 ${esc(x.structure.hook||'')} / 승 ${esc(x.structure.rise||'')} / 전 ${esc(x.structure.turn||'')} / 결 ${esc(x.structure.end||'')}</div>`:''}
+        ${x.status==='빼기'?`<div class="thrpk__why">뺌: ${esc(x.excluded_reason||'')}</div>`
+          :x.status==='사용'?'<div class="thrpk__why">초안에 쓰임</div>'
+          :`<div class="thrpk__x"><select data-thrpk-r="${x.id}">${THR_PICK_X.map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn btn--sm" data-thrpk-x="${x.id}">빼기</button>${x.status==='확정'?'<em>확정됨</em>':''}</div>`}
+      </div>`;
   const body=!key?'<div class="empty">이 브랜드는 스레드 주간 레퍼런스 대상이 아닙니다.</div>'
     :(!c||c.loading)?'<div class="empty">불러오는 중…</div>'
     :c.missing?'<div class="empty">주간 레퍼런스 기능이 아직 서버에 없습니다.</div>'
     :c.err?`<div class="empty">${esc(c.err)}</div>`
     :!main.length?`<div class="empty"><b>${esc(week)} 주 레퍼런스가 아직 없습니다</b>레오가 금요일 오전에 고릅니다.</div>`
-    :`<div class="thrpk" data-thrpk>${main.map((x,i)=>`<div class="thrpk__i ${x.status==='빼기'?'thrpk__i--x':''}">
-        <div class="thrpk__hd"><b>${i+1}. @${esc(String(x.handle||'').replace(/^@/,''))}</b>${x.purpose?`<span class="tag">${esc(x.purpose)}</span>`:''}<em>좋아요 ${esc(x.likes||'-')} · 점수 ${x.score??'-'}</em>
-          ${x.post_url?`<a href="${esc(x.post_url)}" target="_blank" rel="noopener" style="margin-left:auto">원문</a>`:''}</div>
-        ${x.summary?`<div class="thrpk__s">${esc(x.summary)}</div>`:''}
-        ${x.pick_reason?`<div class="thrpk__why">고른 이유: ${esc(x.pick_reason)}</div>`:''}
-        ${x.structure?`<div class="thrpk__why">훅 ${esc(x.structure.hook||'')} / 승 ${esc(x.structure.rise||'')} / 전 ${esc(x.structure.turn||'')} / 결 ${esc(x.structure.end||'')}</div>`:''}
-        ${x.status==='빼기'?`<div class="thrpk__why">뺌: ${esc(x.excluded_reason||'')}</div>`
-          :x.status==='사용'?'<div class="thrpk__why">초안에 쓰임</div>'
-          :`<div class="thrpk__x"><select data-thrpk-r="${x.id}">${THR_PICK_X.map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn btn--sm" data-thrpk-x="${x.id}">빼기</button>${x.status==='확정'?'<em>확정됨</em>':''}</div>`}
-      </div>`).join('')}</div>`;
+    :`<div class="thrpk" data-thrpk>${main.map((x,i)=>pkRow(x,`${i+1}.`)).join('')}${reserve.length?`<div class="thrpk__sec">예비 ${reserve.length}개 (본선에서 빼면 위로 올라옵니다)</div>${reserve.map((x,i)=>pkRow(x,`예비 ${i+1}.`)).join('')}`:''}</div>`;
   modal({title:`다음 주 레퍼런스 · ${b.name} · ${week} 주`, body:`<div class="eyebrow" style="margin-bottom:8px">아닌 것만 빼 주세요. 빼면 예비가 올라오고, 토요일 18:00에 남은 것이 확정됩니다.</div>${body}`, footer:false});
   $('#layer').querySelectorAll('[data-thrpk-x]').forEach(btn=>btn.onclick=async()=>{
     const id=btn.dataset.thrpkX; const reason=$('#layer').querySelector(`[data-thrpk-r="${id}"]`)?.value||'기타';
