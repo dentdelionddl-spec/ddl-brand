@@ -3153,6 +3153,28 @@ html body #view .thrfb__save{margin-left:auto;font-family:inherit;font-size:12px
 html body #view .thrfb__save:disabled{background:#fff;color:var(--mut);border-color:var(--line);cursor:default}
 html body #view .thrfb__in:focus{outline:none;border-color:#14161C;background:#fff}
 html body #view .thrfb__t{font-size:13px;font-weight:400;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+/* 스레드 주간 검토: 승인·다시 쓰기, 수정 이유 칩 */
+html body #view .thrrv{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+html body #view .thrrv__hd{display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap}
+html body #view .thrrv__hd em{font-style:normal;color:var(--mut)}
+html body #view .thrrv__st{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--mut)}
+html body #view .thrrv__st--ok{border-color:#2E7D4F;color:#2E7D4F}
+html body #view .thrrv__st--re{border-color:#B4471F;color:#B4471F}
+html body #view .thrrv__chips{display:flex;flex-wrap:wrap;gap:4px}
+html body #view .thrrv__chip{font-family:inherit;font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+html body #view .thrrv__chip.is-on{background:#14161C;border-color:#14161C;color:#fff}
+html body #view .thrrv__note{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-family:inherit;font-size:12px;background:#FAFBFC}
+html body #view .thrrv__btns{display:flex;gap:6px;justify-content:flex-end}
+html body #view .thrrv__ok{font-family:inherit;font-size:12px;font-weight:600;line-height:1;padding:6px 14px;border-radius:999px;border:1px solid #14161C;background:#14161C;color:#fff;cursor:pointer}
+html body #view .thrrv__re{font-family:inherit;font-size:12px;font-weight:600;line-height:1;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+html body #view .thrrv__ok:disabled,html body #view .thrrv__re:disabled{opacity:.45;cursor:default}
+html body .thrpk{display:flex;flex-direction:column;gap:8px}
+html body .thrpk__i{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.55}
+html body .thrpk__i--x{opacity:.5}
+html body .thrpk__hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+html body .thrpk__s{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+html body .thrpk__why{font-size:12px;color:var(--mut)}
+html body .thrpk__x{display:flex;gap:6px;align-items:center}
 @media(max-width:760px){html body #view .thrpair{grid-template-columns:1fr}}
 html body input.dd-in,html body .modal .f input.dd-in:not([type=checkbox]):not([type=file]),html body #view input.dd-in:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]){padding-right:32px !important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2346484f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;background-repeat:no-repeat !important;background-position:right 12px center !important;background-size:10px 6px !important}
 html body input.dd-in[aria-expanded="true"],html body .modal .f input.dd-in[aria-expanded="true"]:not([type=checkbox]){box-shadow:0 0 0 1px var(--accent) inset,0 0 0 3px var(--accent-bg) !important}
@@ -5533,6 +5555,110 @@ function thrFbPanel(it){
   return `<div class="thrfb"><div class="thrfb__hd"><b>피드백</b>${fb?'':'<em>없음</em>'}<button type="button" class="thrfb__save" data-thrfb-save="${it.id}" disabled>저장</button></div>
     <textarea class="thrfb__in" rows="3" data-thrfb="${it.id}" placeholder="이 글에 대한 피드백을 적어 주세요">${esc(fb)}</textarea></div>`;
 }
+/* ── 스레드 주간 검토 (threads_ops.draft_revisions / reference_picks, 주간 퍼널 v1) ──
+   레오가 쓴 초안은 쓰는 순간 고정 저장되고, 여기서 승인할 때 지금 본문이 최종본으로 저장됩니다.
+   고친 경우 이유 칩을 하나 이상 골라야 합니다. 다시 쓰기는 이유와 함께 레오에게 돌아갑니다. */
+const THRB={};  /* 주 시작일(월) → {at, data, err, loading, missing} */
+const THR_REASONS=['사실','행사 범위','소재','레퍼런스 구조','말투','기획 흐름','기타'];
+const THR_PICK_X=['소비자 시점','브랜드와 안 맞음','우리 사실로 못 씀','톤이 싸구려','이미 비슷한 글','기타'];
+const THRSEL={}; /* revision id → 고른 이유 */
+function thrMonday(ds){ const d=new Date(ds+'T00:00:00'); const k=(d.getDay()+6)%7; d.setDate(d.getDate()-k); return dateStr(d); }
+function thrWeeksOf(ym){
+  const [y,m]=ym.split('-').map(Number); const dim=new Date(y,m,0).getDate(); const out=new Set();
+  for(let d=1; d<=dim; d++) out.add(thrMonday(`${ym}-${pad(d)}`));
+  return [...out];
+}
+function thrBrandKey(name){
+  const n=String(name||'').toUpperCase().replace(/\s+/g,' ').trim();
+  if(n.startsWith('AUBE')) return 'aube';
+  if(n.startsWith('VIVICATE')) return 'vivicate';
+  if(n==='DDL') return 'ddl';
+  if(n==='Y&J'||n.includes('공장')||n.includes('MISSING')||n.includes('미싱')) return 'missingman';
+  return '';
+}
+async function thrBoardLoad(week, force){
+  const c=THRB[week]||(THRB[week]={at:0,data:null,err:'',loading:false,missing:false});
+  if(c.loading||(!force&&c.at&&Date.now()-c.at<60_000)) return;
+  c.loading=true;
+  try{ const j=await api({action:'thrboard',week}); c.data=j&&j.week_start?j:null; c.missing=!!(j&&j.missing); c.err=''; }
+  catch(e){ c.err=e.message||String(e); }
+  c.loading=false; c.at=Date.now();
+  if(UI.tab==='plans') render();
+}
+function thrRevOf(it){
+  if(!it.notionId||!it.date) return null;
+  const c=THRB[thrMonday(it.date)]; const list=(c&&c.data&&c.data.revisions)||[];
+  return list.filter(r=>r.plan_id===it.notionId).sort((a,b)=>b.version-a.version)[0]||null;
+}
+function thrRevPanel(it){
+  const rv=thrRevOf(it); if(!rv) return '';
+  const ro=!!(EMBED&&EMBED.ro) || viewOnly();
+  const st=rv.status;
+  const cls=st==='승인'?'thrrv__st--ok':(st==='다시 쓰기'?'thrrv__st--re':'');
+  const info=st==='승인'?(rv.changed?`고침 ${Math.round((rv.change_ratio||0)*100)}% · ${esc((rv.reasons||[]).join(', '))}`:'그대로 승인')
+    :(st==='다시 쓰기'?esc((rv.reasons||[]).join(', ')):'');
+  const head=`<div class="thrrv__hd"><b>검토</b><span class="thrrv__st ${cls}">${esc(st)}</span>${rv.follow_mode?`<em>${esc(rv.follow_mode)}</em>`:''}${info?`<em>${info}</em>`:''}${rv.reviewer&&st!=='검토 대기'?`<em>· ${esc(rv.reviewer)}</em>`:''}</div>`;
+  if(ro||st!=='검토 대기') return `<div class="thrrv">${head}</div>`;
+  const sel=THRSEL[rv.id]||[];
+  return `<div class="thrrv" data-thrrv="${rv.id}" data-thrrv-plan="${it.id}">${head}
+    <div class="thrrv__chips">${THR_REASONS.map(r=>`<button type="button" class="thrrv__chip ${sel.includes(r)?'is-on':''}" data-thrrv-chip="${rv.id}" data-r="${esc(r)}">${esc(r)}</button>`).join('')}</div>
+    <input class="thrrv__note" data-thrrv-note="${rv.id}" placeholder="고친 이유 한 줄 (선택)" maxlength="300" />
+    <div class="thrrv__btns"><button type="button" class="thrrv__re" data-thrrv-re="${rv.id}">다시 쓰기</button><button type="button" class="thrrv__ok" data-thrrv-ok="${rv.id}">승인</button></div>
+  </div>`;
+}
+async function thrApprove(revId, planId){
+  const p=DB.plans.find(x=>x.id===planId); if(!p) return;
+  if(p.dirty||p._writing){ toast('본문 저장이 끝난 뒤 승인해 주세요',2600); return; }
+  const note=document.querySelector(`[data-thrrv-note="${revId}"]`)?.value.trim()||'';
+  try{
+    const j=await api({action:'thrapprove',revision_id:revId,final_text:String(p.body||''),reasons:THRSEL[revId]||[],note});
+    if(j&&j.missing){ toast('검토 기능이 아직 서버에 없습니다',3000); return; }
+    toast(j.revision&&j.revision.changed?'고친 내용과 함께 승인됨':'그대로 승인됨',1800);
+    delete THRSEL[revId]; thrBoardLoad(thrMonday(p.date),true);
+  }catch(e){ toast(String(e.message||e),4000); }
+}
+async function thrRewrite(revId, planId){
+  const p=DB.plans.find(x=>x.id===planId); const r=THRSEL[revId]||[];
+  if(!r.length){ toast('다시 쓰기 이유를 하나 이상 골라 주세요',2600); return; }
+  const note=document.querySelector(`[data-thrrv-note="${revId}"]`)?.value.trim()||'';
+  try{
+    const j=await api({action:'thrrewrite',revision_id:revId,reasons:r,note});
+    if(j&&j.missing){ toast('검토 기능이 아직 서버에 없습니다',3000); return; }
+    toast('다시 쓰기로 돌려보냄',1800); delete THRSEL[revId]; if(p) thrBoardLoad(thrMonday(p.date),true);
+  }catch(e){ toast(String(e.message||e),4000); }
+}
+/* 다음 주 레퍼런스: 레오가 고른 계정별 7개(+예비). 아닌 것만 빼면 토 18:00에 확정 */
+function thrPicksModal(){
+  const b=brandOf(UI.brand); const key=thrBrandKey(b.name);
+  const d=new Date(); d.setDate(d.getDate()+7); const week=thrMonday(dateStr(d));
+  const c=THRB[week];
+  if(!c||(!c.loading&&!c.data&&!c.err&&!c.missing)){ thrBoardLoad(week).then(()=>{ if($('#layer [data-thrpk]')) thrPicksModal(); }); }
+  const picks=((c&&c.data&&c.data.picks)||[]).filter(x=>x.brand===key);
+  const main=picks.filter(x=>!x.is_reserve||x.status==='빼기');
+  const body=!key?'<div class="empty">이 브랜드는 스레드 주간 레퍼런스 대상이 아닙니다.</div>'
+    :(!c||c.loading)?'<div class="empty">불러오는 중…</div>'
+    :c.missing?'<div class="empty">주간 레퍼런스 기능이 아직 서버에 없습니다.</div>'
+    :c.err?`<div class="empty">${esc(c.err)}</div>`
+    :!main.length?`<div class="empty"><b>${esc(week)} 주 레퍼런스가 아직 없습니다</b>레오가 금요일 오전에 고릅니다.</div>`
+    :`<div class="thrpk" data-thrpk>${main.map((x,i)=>`<div class="thrpk__i ${x.status==='빼기'?'thrpk__i--x':''}">
+        <div class="thrpk__hd"><b>${i+1}. @${esc(String(x.handle||'').replace(/^@/,''))}</b>${x.purpose?`<span class="tag">${esc(x.purpose)}</span>`:''}<em>좋아요 ${esc(x.likes||'-')} · 점수 ${x.score??'-'}</em>
+          ${x.post_url?`<a href="${esc(x.post_url)}" target="_blank" rel="noopener" style="margin-left:auto">원문</a>`:''}</div>
+        ${x.summary?`<div class="thrpk__s">${esc(x.summary)}</div>`:''}
+        ${x.pick_reason?`<div class="thrpk__why">고른 이유: ${esc(x.pick_reason)}</div>`:''}
+        ${x.structure?`<div class="thrpk__why">훅 ${esc(x.structure.hook||'')} / 승 ${esc(x.structure.rise||'')} / 전 ${esc(x.structure.turn||'')} / 결 ${esc(x.structure.end||'')}</div>`:''}
+        ${x.status==='빼기'?`<div class="thrpk__why">뺌: ${esc(x.excluded_reason||'')}</div>`
+          :x.status==='사용'?'<div class="thrpk__why">초안에 쓰임</div>'
+          :`<div class="thrpk__x"><select data-thrpk-r="${x.id}">${THR_PICK_X.map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn btn--sm" data-thrpk-x="${x.id}">빼기</button>${x.status==='확정'?'<em>확정됨</em>':''}</div>`}
+      </div>`).join('')}</div>`;
+  modal({title:`다음 주 레퍼런스 · ${b.name} · ${week} 주`, body:`<div class="eyebrow" style="margin-bottom:8px">아닌 것만 빼 주세요. 빼면 예비가 올라오고, 토요일 18:00에 남은 것이 확정됩니다.</div>${body}`, footer:false});
+  $('#layer').querySelectorAll('[data-thrpk-x]').forEach(btn=>btn.onclick=async()=>{
+    const id=btn.dataset.thrpkX; const reason=$('#layer').querySelector(`[data-thrpk-r="${id}"]`)?.value||'기타';
+    btn.disabled=true;
+    try{ const j=await api({action:'threxclude',pick_id:Number(id),reason}); if(j&&j.missing){ toast('기능이 아직 서버에 없습니다',3000); return; }
+      toast('뺐어요',1500); await thrBoardLoad(week,true); thrPicksModal(); }
+    catch(e){ btn.disabled=false; toast(String(e.message||e),4000); }
+  });
+}
 async function addThrRefs(planId, files){
   const p=DB.plans.find(x=>x.id===planId); if(!p) return;
   const imgs=[...files].filter(f=>/^image\//.test(f.type||''));
@@ -5549,6 +5675,7 @@ async function addThrRefs(planId, files){
 }
 function threadsView(b,ym,all){
   const list=all.filter(x=>(x.kind||'영상')==='텍스트');
+  if(!(EMBED&&EMBED.ro) && !viewOnly() && thrBrandKey(b.name)) thrWeeksOf(ym).forEach(w=>{ const c=THRB[w]; if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>thrBoardLoad(w),0); });
   const [y,m]=ym.split('-').map(Number);
   const dim=new Date(y,m,0).getDate();
   const byDate={};
@@ -5576,7 +5703,7 @@ function threadsView(b,ym,all){
             <div class="thr__t">${esc((it.body||'').slice(0,300))}</div>
             ${(it.att||[]).filter(a=>a.url).length?`<div class="thrgal">${(it.att||[]).filter(a=>a.url).map(a=>/video/i.test(a.mime||'')?`<video src="${a.url}" controls preload="metadata"></video>`:`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="" /></a>`).join('')}</div>`:''}
             ${assetBoxHtml(it)}
-          </div><div class="thrside">${thrRefPanel(it)}${thrFbPanel(it)}</div></div>`).join('')
+          </div><div class="thrside">${thrRevPanel(it)}${thrRefPanel(it)}${thrFbPanel(it)}</div></div>`).join('')
         : '<div class="eyebrow">비어 있음</div>'}
       </div>
       <div class="thr__a"><button class="btn btn--sm" data-newthread="${ds}">${items.length?'+':'작성'}</button></div>
@@ -5588,6 +5715,7 @@ function threadsView(b,ym,all){
       <button class="btn btn--sm" data-act="thr-past" style="border-radius:999px;${UI.thrPast?'background:var(--ink);border-color:var(--ink);color:#fff':''}">지난 날짜 ${UI.thrPast?'숨기기':'보기'}</button>
       <div class="track" style="flex:1;max-width:240px"><i style="width:${Math.round(filled/dim*100)}%;background:${hueBg(b.hue,58)}"></i></div>
       <div class="spacer" style="flex:1"></div>
+      ${thrBrandKey(b.name)&&!(EMBED&&EMBED.ro)&&!viewOnly()?'<button class="btn btn--sm" data-act="thr-picks">다음 주 레퍼런스</button>':''}
       <button class="btn btn--primary btn--sm" data-newthread="${ym}-${pad(Math.min(today.getDate(),dim))}">글 추가</button>
     </div>
     <section class="card"><div class="thrlist">${days.join('')}</div></section>
@@ -8308,6 +8436,12 @@ function bind(){
     el.onkeydown=e=>{ if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); saveFb(el); } };
   });
   document.querySelectorAll('[data-thrfb-save]').forEach(b=>b.onclick=()=>{ const el=b.closest('.thrfb')?.querySelector('[data-thrfb]'); if(el) saveFb(el); });
+  document.querySelectorAll('[data-thrrv-chip]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.thrrvChip, r=b.dataset.r; const cur=THRSEL[id]||(THRSEL[id]=[]);
+    const i=cur.indexOf(r); if(i>=0) cur.splice(i,1); else cur.push(r); b.classList.toggle('is-on',i<0);
+  });
+  document.querySelectorAll('[data-thrrv-ok]').forEach(b=>b.onclick=()=>{ b.disabled=true; thrApprove(b.dataset.thrrvOk, b.closest('[data-thrrv-plan]').dataset.thrrvPlan).finally(()=>{ b.disabled=false; }); });
+  document.querySelectorAll('[data-thrrv-re]').forEach(b=>b.onclick=()=>{ b.disabled=true; thrRewrite(b.dataset.thrrvRe, b.closest('[data-thrrv-plan]').dataset.thrrvPlan).finally(()=>{ b.disabled=false; }); });
   document.querySelectorAll('[data-thrref-file]').forEach(el=>el.onchange=e=>{ const fs=[...e.target.files]; e.target.value=''; addThrRefs(el.dataset.thrrefFile,fs); });
   document.querySelectorAll('[data-thrref-del]').forEach(el=>el.onclick=e=>{
     e.stopPropagation();
@@ -8456,6 +8590,7 @@ function act(a){
   if(a==='stat-xls') return statsExport('month');
   if(a==='stat-xls-all') return statsExport('all');
   if(a==='thr-past'){ UI.thrPast=!UI.thrPast; saveUI(); render(); return; }
+  if(a==='thr-picks'){ thrPicksModal(); return; }
   if(a==='ref-select'){ refMode=true; refSel.clear(); render(); return; }
   if(a==='ref-selcancel'){ refMode=false; refSel.clear(); render(); return; }
   if(a==='ref-del') return deleteSelectedRefs();
