@@ -12,7 +12,7 @@
 //   SUPABASE_ANON_KEY     브라우저 Realtime 연결용 공개 키. 서비스 롤이 아님
 
 import { gzipSync } from 'node:zlib';
-import { realtimeToken, requireConfig, authHeaders, restAll } from '../lib/supabase.js';
+import { realtimeToken, requireConfig, authHeaders, restAll, rest } from '../lib/supabase.js';
 import {
   TABLES, archiveRow, createRow, findRow, listRows, tableKey, updateRow, uploadFile,
 } from '../lib/pages.js';
@@ -176,6 +176,41 @@ export default async function handler(req, res) {
         return res.status(200).json({ results: [], missing, error: missing ? '' : '표를 읽지 못했습니다: ' + msg });
       }
       return reply(req, res, 200, { results: rows.filter((r) => want && normName(r.brand) === want) });
+    }
+
+    if (action === 'thrboard' || action === 'thrapprove' || action === 'thrrewrite' || action === 'threxclude') {
+      /* 콘텐츠 > 업로드 계획 > 스레드: 주간 검토(승인·다시 쓰기)와 다음 주 레퍼런스 빼기. 팀원만. threads_ops는 public 함수로만 엶 */
+      const reviewer = String(who.member || who.email || (who.admin ? '관리자' : '') || '').slice(0, 80) || null;
+      const reasons = Array.isArray(body.reasons) ? body.reasons.map((r) => String(r)).filter(Boolean).slice(0, 7) : null;
+      const note = body.note ? String(body.note).slice(0, 500) : null;
+      try {
+        if (action === 'thrboard') {
+          const week = String(body.week || '');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) return res.status(400).json({ message: 'week는 YYYY-MM-DD(월요일)입니다' });
+          const data = await rest('rpc/threads_week_board', { method: 'POST', body: { p_week: week } });
+          return reply(req, res, 200, data || {});
+        }
+        if (action === 'thrapprove') {
+          const id = Number(body.revision_id);
+          if (!id || typeof body.final_text !== 'string') return res.status(400).json({ message: 'revision_id와 final_text가 필요합니다' });
+          const row = await rest('rpc/threads_approve_draft', { method: 'POST', body: { p_revision_id: id, p_final_text: body.final_text, p_reasons: reasons, p_note: note, p_reviewer: reviewer } });
+          return res.status(200).json({ ok: true, revision: row });
+        }
+        if (action === 'thrrewrite') {
+          const id = Number(body.revision_id);
+          if (!id || !reasons || !reasons.length) return res.status(400).json({ message: 'revision_id와 이유가 필요합니다' });
+          const row = await rest('rpc/threads_request_rewrite', { method: 'POST', body: { p_revision_id: id, p_reasons: reasons, p_note: note, p_reviewer: reviewer } });
+          return res.status(200).json({ ok: true, revision: row });
+        }
+        const id = Number(body.pick_id);
+        if (!id || !body.reason) return res.status(400).json({ message: 'pick_id와 이유가 필요합니다' });
+        const row = await rest('rpc/threads_exclude_pick', { method: 'POST', body: { p_pick_id: id, p_reason: String(body.reason), p_note: note, p_by: reviewer } });
+        return res.status(200).json({ ok: true, pick: row });
+      } catch (e) {
+        const msg = String(e.message || e);
+        const missing = /PGRST202|Could not find the function|does not exist/i.test(msg);
+        return res.status(missing ? 200 : 400).json({ missing, message: missing ? '' : msg });
+      }
     }
 
     if (action === 'upload') {
