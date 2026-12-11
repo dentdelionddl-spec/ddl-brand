@@ -378,7 +378,8 @@ h1,h2,h3{font-weight:700}
 .assetbox{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-top:1px dashed var(--line);background:#FAFAFE;border-radius:0 0 8px 8px}
 .assetbox__k{font-size:10px;font-weight:700;letter-spacing:.08em;color:#9299AB}
 .assetbox__v{font-size:11.5px;font-weight:700;color:var(--accent);background:rgba(20,22,28,.10);padding:3px 9px;border-radius:999px}
-.assetbox__n{font-size:11.5px;color:#5F6779}
+.assetbox__n{font-size:11.5px;color:#5F6779;white-space:pre-wrap}
+.assetbox__need{color:#C42318;font-weight:700}
 .post{padding:0}
 .post .thr__t{padding:12px 12px 0}
 .post__m{padding:0 12px}
@@ -2836,6 +2837,8 @@ html body #view .ux .post:hover{background:#fff !important}
 html body #view .ux .mchip,html body #view .ux .mchip--p,html body #view .ux .mchip--a,html body #view .ux .mchip--h{background:#F1F2F5 !important;color:#4A4F5C !important;font-weight:550 !important}
 html body #view .ux .assetbox{background:transparent !important}
 html body #view .ux .assetbox__v{background:#F1F2F5 !important;color:#14161C !important;font-weight:600 !important}
+html body #view .ux .assetbox__n{color:#5F6779 !important;white-space:pre-wrap}
+html body #view .ux .assetbox__need{color:#C42318 !important;font-weight:700 !important}
 html body #view .ux .thr__a .btn,html body #view .ux .thr__a button{background:rgba(255,255,255,.8) !important;border:1px solid rgba(20,22,28,.08) !important;box-shadow:none !important;color:#14161C !important}
 html body #view .ux .btn:not(.btn--primary){background:rgba(255,255,255,.8) !important;border:1px solid rgba(20,22,28,.08) !important;box-shadow:none !important}
 html body #view .ux .track{background:rgba(20,22,28,.07) !important}
@@ -3500,6 +3503,21 @@ function clearSaveError(){ const el=document.getElementById('saveerr'); if(el) e
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* hl-asset-note */
+/* 소재·준비 메모에서 '[추가 콘텐츠 필요]' / '[추가 콘텐츠 촬영 필요]'와 그 사유만 붉게.
+   사유는 같은 줄의 다음 ' / ' 앞까지. 그 구분자가 없으면 그 줄 끝.
+   사용자 글은 먼저 이스케이프하고, 강조 span은 그 결과 위에만 씌운다. */
+function hlAssetNote(text){
+  const re=/\[추가 콘텐츠(?: 촬영)? 필요\](?:(?! \/ ).)*/g;
+  return String(text??'').replace(/\r\n?/g,'\n').split('\n').map(line=>
+    esc(line).replace(re, m=>`<span class="assetbox__need">${m}</span>`)
+  ).join('\n');
+}
+function assetBoxHtml(it){
+  if(!(it&&(it.asset||it.assetNote))) return '';
+  return `<div class="assetbox"><span class="assetbox__k">소재</span><span class="assetbox__v">${esc(it.asset||'미정')}</span>${it.assetNote?`<span class="assetbox__n">${hlAssetNote(it.assetNote)}</span>`:''}</div>`;
+}
+/* /hl-asset-note */
 const won=n=>Number(n||0).toLocaleString('ko-KR');
 const man=n=>Math.round(Number(n||0)/10000).toLocaleString('ko-KR');
 const pad=n=>String(n).padStart(2,'0');
@@ -5557,7 +5575,7 @@ function threadsView(b,ym,all){
             ${it.title?`<div class="thr__h">${esc(it.title)}</div>`:''}
             <div class="thr__t">${esc((it.body||'').slice(0,300))}</div>
             ${(it.att||[]).filter(a=>a.url).length?`<div class="thrgal">${(it.att||[]).filter(a=>a.url).map(a=>/video/i.test(a.mime||'')?`<video src="${a.url}" controls preload="metadata"></video>`:`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="" /></a>`).join('')}</div>`:''}
-            ${(it.asset||it.assetNote)?`<div class="assetbox"><span class="assetbox__k">소재</span><span class="assetbox__v">${esc(it.asset||'미정')}</span>${it.assetNote?`<span class="assetbox__n">${esc(it.assetNote)}</span>`:''}</div>`:''}
+            ${assetBoxHtml(it)}
           </div><div class="thrside">${thrRefPanel(it)}${thrFbPanel(it)}</div></div>`).join('')
         : '<div class="eyebrow">비어 있음</div>'}
       </div>
@@ -5576,7 +5594,7 @@ function threadsView(b,ym,all){
     ${noDate.length? `<div class="areahd" style="margin-top:16px"><h3>날짜 미지정</h3><span class="line"></span><span class="eyebrow">${noDate.length}건</span></div>
       ${noDate.map(x=>`<div class="thr"><div class="thr__d"><b>–</b></div>
         <div class="thr__b"><div class="post" data-edit-plan="${x.id}">${x.axis?`<div class="post__m"><span class="tag">${esc(x.axis)}</span></div>`:''}
-        <div class="thr__t">${esc((x.body||x.title||'').slice(0,300))}</div></div></div></div>`).join('')}`:''}`;
+        <div class="thr__t">${esc((x.body||x.title||'').slice(0,300))}</div>${assetBoxHtml(x)}</div></div></div>`).join('')}`:''}`;
 }
 function planCard(p,b){
   const refs=(p.refs||'').split('\n').map(r=>r.trim()).filter(Boolean);
