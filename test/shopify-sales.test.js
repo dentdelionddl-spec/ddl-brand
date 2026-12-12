@@ -26,3 +26,10 @@ test('연결 정보: 토큰 또는 client id+secret, 상점 주소 보정', () =
   assert.equal(shopBrandOf({ id: '', name: 'AUBE SEOUL' }).id, 'aube');
   assert.equal(kstDate('2026-12-07T14:59:59Z'), '2026-12-07');
 });
+
+test('baseProductName: 색 이름을 뺀 제품명', async () => {
+  const { baseProductName } = await import('../lib/shopify-sales.js');
+  assert.equal(baseProductName('NECK PLEAT JACQUARD BLOUSE [LIGHT KHAKI]'), 'NECK PLEAT JACQUARD BLOUSE');
+  assert.equal(baseProductName('CHENILLE HIGH-NECK BLOUSE (MOCHA)'), 'CHENILLE HIGH-NECK BLOUSE');
+  assert.equal(baseProductName('BARREL DENIM PANTS'), 'BARREL DENIM PANTS');
+});
