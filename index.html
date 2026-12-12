@@ -5674,8 +5674,7 @@ function thrPicksModal(){
         </div>`:`<div class="thrpk__why" style="color:#b42318">글 계획(주제·쓰는 방식·예상 첫 줄)이 아직 없습니다</div>`}
         ${x.structure?`<div class="thrpk__why">훅 ${esc(x.structure.hook||'')} / 승 ${esc(x.structure.rise||'')} / 전 ${esc(x.structure.turn||'')} / 결 ${esc(x.structure.end||'')}</div>`:''}
         ${x.status==='빼기'?`<div class="thrpk__why">뺌: ${esc(x.excluded_reason||'')}</div>`
-          :x.status==='사용'?'<div class="thrpk__why">초안에 쓰임</div>'
-          :`<div class="thrpk__x"><select data-thrpk-r="${x.id}">${THR_PICK_X.map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn btn--sm" data-thrpk-x="${x.id}">빼기</button>${x.status==='확정'?'<em>확정됨</em>':''}</div>`}
+          :`<div class="thrpk__x"><select data-thrpk-r="${x.id}">${THR_PICK_X.map(r=>`<option>${esc(r)}</option>`).join('')}</select><button type="button" class="btn btn--sm" data-thrpk-x="${x.id}">빼기</button>${x.status==='확정'?'<em>확정됨</em>':x.status==='사용'?'<em>초안에 쓰임 · 빼면 그 초안은 다시 쓰기로 가요</em>':''}</div>`}
       </div>`;
   const body=!key?'<div class="empty">이 브랜드는 스레드 주간 레퍼런스 대상이 아닙니다.</div>'
     :(!c||c.loading)?'<div class="empty">불러오는 중…</div>'
@@ -5688,8 +5687,11 @@ function thrPicksModal(){
     const id=btn.dataset.thrpkX; const reason=$('#layer').querySelector(`[data-thrpk-r="${id}"]`)?.value||'기타';
     btn.disabled=true;
     try{ const j=await api({action:'threxclude',pick_id:Number(id),reason}); if(j&&j.missing){ toast('기능이 아직 서버에 없습니다',3000); return; }
-      toast('뺐어요',1500); await thrBoardLoad(week,true); thrPicksModal(); }
-    catch(e){ btn.disabled=false; toast(String(e.message||e),4000); }
+      await thrBoardLoad(week,true);
+      const now=((THRB[week]&&THRB[week].data&&THRB[week].data.picks)||[]).find(x=>String(x.id)===String(id));
+      if(!now||now.status!=='빼기'){ btn.disabled=false; toast('빼기가 저장되지 않았어요. 다시 눌러 주세요',8000); return; }
+      toast('뺐어요',1500); thrPicksModal(); }
+    catch(e){ btn.disabled=false; toast('빼기 저장 실패: '+String(e.message||e),8000); }
   });
 }
 async function addThrRefs(planId, files){
