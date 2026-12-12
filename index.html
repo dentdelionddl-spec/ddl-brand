@@ -3142,6 +3142,13 @@ html body #view .thrref__i img{width:100%;max-height:420px;object-fit:contain;bo
 html body #view .thrref__wait{display:block;padding:20px 0;font-size:12px;line-height:1.4;color:var(--mut);text-align:center}
 html body #view .thrref__x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,22,28,.7);color:#fff;font-size:11px;cursor:pointer;line-height:22px;padding:0}
 html body #view .thrref__drop{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.5;color:var(--mut);padding:12px}
+html body #view .thrleo{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;background:#fff}
+html body #view .thrleo__hd{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px}
+html body #view .thrleo__hd i{font-style:normal;color:var(--mut)}
+html body #view .thrleo__hd a{margin-left:auto;font-size:12px}
+html body #view .thrleo__img{max-height:560px;overflow:auto;border-radius:8px;border:1px solid var(--line);background:#111;line-height:0}
+html body #view .thrleo__img img{width:100%;display:block}
+html body #view .thrleo__none{font-size:12px;color:var(--alert);padding:10px 4px}
 html body #view .thrside{display:flex;flex-direction:column;gap:8px;min-width:0}
 html body #view .thrside>.thrref{flex:1}
 html body #view .thrfb{border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
@@ -5541,10 +5548,28 @@ function toggleEmbed(planId, idx, url){
     style="max-width:100%;border:1px solid var(--line);border-radius:10px;background:#fff"></iframe>`;
 }
 /* 스레드 글마다 오른쪽 레퍼런스 캡처: 글과 나란히 비교. 붙여넣기(Ctrl/⌘+V)·끌어놓기·파일 선택 */
+/* 초안이 따라 쓴 레퍼런스(threads_ops.reference_posts). 캡처는 cap/<글ID>.jpg → /refs/cap/ 에 정적 파일로 둠 */
+function thrRefImgUrl(path){
+  const p=String(path||'');
+  if(/^cap\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(p)) return '/refs/'+p;
+  if(/^https:\/\//.test(p)) return p;
+  return '';
+}
+function thrLeoRef(it){
+  const rv=thrRevOf(it); const r=rv&&rv.ref; if(!r) return '';
+  const url=thrRefImgUrl(r.image_path);
+  const h=String(r.handle||'').replace(/^@/,'');
+  const link=/^https:\/\/(www\.)?threads\.(com|net)\//.test(String(r.post_url||''))?r.post_url:'';
+  return `<div class="thrleo">
+    <div class="thrleo__hd"><b>참고한 레퍼런스</b><i>@${esc(h)}${r.likes?` · 좋아요 ${esc(r.likes)}`:''}</i>${link?`<a href="${esc(link)}" target="_blank" rel="noopener">원문</a>`:''}</div>
+    ${url?`<div class="thrleo__img"><a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" loading="lazy" alt="@${esc(h)} 레퍼런스 캡처" onerror="this.closest('.thrleo__img').outerHTML='<div class=&quot;thrleo__none&quot;>캡처 이미지가 없습니다. 원문으로 확인해 주세요</div>'"></a></div>`
+      :`<div class="thrleo__none">캡처 이미지가 없습니다. 원문으로 확인해 주세요</div>`}
+  </div>`;
+}
 function thrRefPanel(it){
   const imgs=(it.refAtt||[]);
   const ro=!!(EMBED&&EMBED.ro) || viewOnly();
-  return `<div class="thrref ${imgs.length?'':'thrref--empty'}" ${ro?'':`data-thrref="${it.id}" tabindex="0"`}>
+  return `${thrLeoRef(it)}<div class="thrref ${imgs.length?'':'thrref--empty'}" ${ro?'':`data-thrref="${it.id}" tabindex="0"`}>
     <div class="thrref__hd"><b>레퍼런스</b>${imgs.length?`<i>${imgs.length}</i>`:'<em>미첨부</em>'}
       ${ro?'':`<label class="thrref__add" title="이미지 파일 선택">+ 파일<input type="file" accept="image/*" multiple hidden data-thrref-file="${it.id}"></label>`}</div>
     ${imgs.length?`<div class="thrref__g">${imgs.map((a,i)=>`<div class="thrref__i">${a.url?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="${esc(a.name||'')}"></a>`:`<span class="thrref__wait">불러오는 중</span>`}${ro?'':`<button type="button" class="thrref__x" data-thrref-del="${it.id}:${i}" title="삭제">✕</button>`}</div>`).join('')}</div>`
