@@ -1805,6 +1805,9 @@ html body .modal label:has(> input[type=checkbox]#t_done){font-size:13px;font-we
 .ochip:hover span{color:var(--ink)}
 .ochip input:checked + span{background:var(--ink);color:#fff;box-shadow:none}
 .ochip input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
+.ochip--ag input:checked + span{background:#3E4BD8;color:#fff}
+.ta--ag{color:#3E4BD8}
+html:root body .mt__m.mt__ag{color:#3E4BD8 !important;margin-top:1px}
 @media(max-width:699px){html body .modal{max-width:none}}
 
 /* ===== 컨트롤 높이 통일: 모든 버튼·칩·입력·선택·탭 묶음·월 이동 = 34px =====
@@ -4129,9 +4132,21 @@ function ownerPicker(sel){
     </div></div>`;
 }
 function readOwners(){ return [...document.querySelectorAll('.ownchk:checked')].map(el=>el.value); }
+/* 담당 에이전트: 슈퍼베이스 weekly_plan."담당에이전트"(text[]). 아래 이름만 허용(체크 제약 weekly_plan_agent_names_chk) */
+const AGENTS=['주노','에이미','세라','노아','레오','리아','루카','카이'];
+function agentsOf(t){ return (Array.isArray(t.agents)?t.agents:[]).filter(n=>AGENTS.includes(n)); }
+function agentPicker(sel){
+  return `<div class="f"><span>담당 에이전트 (여러 명 선택 가능)</span>
+    <div id="t_agents" class="ochips">
+      ${AGENTS.map(n=>`<label class="ochip ochip--ag"><input type="checkbox" class="agchk" value="${esc(n)}" ${(sel||[]).includes(n)?'checked':''} /><span>${esc(n)}</span></label>`).join('')}
+    </div></div>`;
+}
+function readAgents(){ return [...document.querySelectorAll('.agchk:checked')].map(el=>el.value); }
+const nameList=ow=>ow.length>2?ow.slice(0,2).join(', ')+' 외 '+(ow.length-2):ow.join(', ');
+const agentLabel=t=>{ const a=agentsOf(t); return a.length?'에이전트 '+nameList(a):''; };
 function taskRow(t,compact,showBrand){
   const st=taskState(t), b=brandOf(t.brandId), ow=ownersOf(t);
-  const meta=[showBrand&&b?b.name:'', ow.length>2?ow.slice(0,2).join(', ')+' 외 '+(ow.length-2):ow.join(', '), areaLabel(t)].filter(Boolean).map(esc).join(' · ');
+  const meta=[showBrand&&b?b.name:'', ow.length>2?ow.slice(0,2).join(', ')+' 외 '+(ow.length-2):ow.join(', '), agentLabel(t), areaLabel(t)].filter(Boolean).map(esc).join(' · ');
   return `<div class="trw ${t.done?'is-done':''}" data-edit-task="${t.id}">
     <input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} onclick="event.stopPropagation()" aria-label="완료 표시" />
     <div class="trw__m"><div class="tt">${t.priority==='긴급'?'<span class="pr">긴급</span>':''}${esc(t.title)}</div>${meta?`<div class="ta">${meta}</div>`:''}</div>
@@ -4246,6 +4261,7 @@ function mTaskCard(t,showBrand=true){
     <div class="mt__b" data-edit-task="${t.id}">
       <div class="mt__t">${t.priority==='긴급'?'<em>긴급</em>':''}${esc(t.title)}</div>
       ${meta?`<div class="mt__m">${meta}</div>`:''}
+      ${agentLabel(t)?`<div class="mt__m mt__ag">${esc(agentLabel(t))}</div>`:''}
     </div>
     <span class="st ${st.cls}">${st.l}</span>
   </div>`;
@@ -4640,7 +4656,7 @@ function allTasksView(){
       <td class="c-chk"><input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} onclick="event.stopPropagation()" aria-label="완료 표시" /></td>
       <td class="c-title"><div class="tt">${t.priority==='긴급'?'<span class="pr">긴급</span>':''}${esc(t.title)}</div>${t.area?`<div class="ta">${esc(areaLabel(t))}</div>`:''}</td>
       <td class="c-brand">${esc(b.name)}</td>
-      <td class="c-who">${ow.length?esc(ow.length>2?ow.slice(0,2).join(', ')+' 외 '+(ow.length-2):ow.join(', ')):'<span class="mutd">—</span>'}</td>
+      <td class="c-who">${ow.length?esc(nameList(ow)):(agentsOf(t).length?'':'<span class="mutd">—</span>')}${agentsOf(t).length?`<div class="ta ta--ag">${esc(agentLabel(t))}</div>`:''}</td>
       <td class="c-due">${t.due?t.due.slice(5).replace('-','/'):'<span class="mutd">—</span>'}</td>
       <td class="c-st"><span class="st ${st.cls}">${st.l}</span></td>
     </tr>`;
@@ -7740,6 +7756,7 @@ function taskModal(id,due,actionId,startAt,areaPreset){
         <label class="f"><span>시작일 (선택)</span><input type="date" id="t_start" value="${t.start||''}" /></label>
         <label class="f"><span>마감일</span><input type="date" id="t_due" value="${t.due||''}" /></label>
         ${ownerPicker(ownersOf(t))}
+        ${agentPicker(agentsOf(t))}
       </div>
       <label class="f"><span>주차 (마감일에서 자동 · 고쳐도 됩니다)</span>
         <input type="text" id="t_week" value="${esc(t.week||autoWeek(t.due))}" list="weekSuggest" placeholder="8월 3주차" autocomplete="off" />
@@ -7752,7 +7769,7 @@ function taskModal(id,due,actionId,startAt,areaPreset){
       t.due=$('#t_due').value; const ts=$('#t_start').value;
       if(ts&&t.due&&ts>t.due){ toast('시작일이 마감일보다 늦습니다'); return false; }
       t.start=ts; t.week=$('#t_week').value.trim()||autoWeek(t.due);
-      t.owners=readOwners(); t.owner=t.owners[0]||''; t.memo=$('#t_memo').value.trim(); t.done=$('#t_done').checked;
+      t.owners=readOwners(); t.owner=t.owners[0]||''; t.agents=readAgents(); t.memo=$('#t_memo').value.trim(); t.done=$('#t_done').checked;
       t.dirty=true;
       if(isNew){ DB.tasks.push(t);
         if(actionId){ const ac=DB.actions.find(x=>x.id===actionId); if(ac){ ac.taskIds=[...(ac.taskIds||[]), t.id]; ac.dirty=true; } } }
@@ -7896,6 +7913,7 @@ const KIND={
       '마감없음':{checkbox:!t.due&&!!t.start},
       'Status':{status:{name:t.done?'Done':'To do'}},
       ...(ownersOf(t).length?{'담당자':{multi_select:ownersOf(t).map(n=>({name:n}))}}:{}),
+      ...(Array.isArray(t.agents)?{'담당에이전트':{multi_select:agentsOf(t).map(n=>({name:n}))}}:{}),
       ...(t.memo?{'상세':{rich_text:[{text:{content:t.memo}}]}}:{}),
       ...(t.rank!=null&&t.rank!==''?{'순서':{number:Number(t.rank)}}:{}) }) },
   sales:{ db:'sales',
@@ -8354,7 +8372,7 @@ const brandByName=nm=>{
           priority:rec.priority||'보통',
           due: noDue?'':(dd?.end||dd?.start||''), start: noDue?(dd?.start||''):(dd?.end?(dd?.start||''):''),
           ...(dd?.start&&dd?.end&&dd.start>dd.end&&!noDue?{start:dd.end, due:dd.start}:{}), /* 거꾸로 저장된 기간(시작 > 마감)도 보이게 바로잡아 읽음 */
-          title:ttl(P['Task']), owners:(P['담당자']?.multi_select||[]).map(x=>x.name), owner:P['담당자']?.multi_select?.[0]?.name||'',
+          title:ttl(P['Task']), owners:(P['담당자']?.multi_select||[]).map(x=>x.name), agents:(P['담당에이전트']?.multi_select||[]).map(x=>x.name).filter(n=>AGENTS.includes(n)), owner:P['담당자']?.multi_select?.[0]?.name||'',
           memo:txt(P['상세']), rank:P['순서']?.number??null, done:(P['Status']?.status?.name||sel(P['Status']))==='Done'});
         if(!AREAS.includes(rec.area)){ rec.area=guessArea(rec); rec.dirty=true; }
       }
