@@ -5604,6 +5604,15 @@ const THR_REASONS=['사실','행사 범위','소재','레퍼런스 구조','말�
 const THR_PICK_X=['소비자 시점','브랜드와 안 맞음','우리 사실로 못 씀','톤이 싸구려','이미 비슷한 글','기타'];
 const THRSEL={}; /* revision id → 고른 이유 */
 function thrMonday(ds){ const d=new Date(ds+'T00:00:00'); const k=(d.getDay()+6)%7; d.setDate(d.getDate()-k); return dateStr(d); }
+/* 이 달 주 + 앞 4주·뒤 2주: 다른 주로 옮긴 글의 초안 기록(처음 주에 묶임)도 읽어 오기 위함 */
+function thrWeeksAround(ym){
+  const ws=thrWeeksOf(ym).sort(); if(!ws.length) return ws;
+  const add=(ds,n)=>{ const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return dateStr(d); };
+  const out=new Set(ws);
+  for(let k=1;k<=4;k++) out.add(add(ws[0],-7*k));
+  for(let k=1;k<=2;k++) out.add(add(ws[ws.length-1],7*k));
+  return [...out];
+}
 function thrWeeksOf(ym){
   const [y,m]=ym.split('-').map(Number); const dim=new Date(y,m,0).getDate(); const out=new Set();
   for(let d=1; d<=dim; d++) out.add(thrMonday(`${ym}-${pad(d)}`));
@@ -5621,14 +5630,16 @@ async function thrBoardLoad(week, force){
   const c=THRB[week]||(THRB[week]={at:0,data:null,err:'',loading:false,missing:false});
   if(c.loading||(!force&&c.at&&Date.now()-c.at<60_000)) return;
   c.loading=true;
-  try{ const j=await api({action:'thrboard',week}); c.data=j&&j.week_start?j:null; c.missing=!!(j&&j.missing); c.err=''; }
+  try{ const j=await api({action:'thrboard',week}); c.data=j&&j.week_start?j:null; c.missing=!!(j&&j.missing); c.err='';
+    ((c.data&&c.data.revisions)||[]).forEach(r=>{ r._wk=week; }); }
   catch(e){ c.err=e.message||String(e); }
   c.loading=false; c.at=Date.now();
   if(UI.tab==='plans') render();
 }
 function thrRevOf(it){
   if(!it.notionId||!it.date) return null;
-  const c=THRB[thrMonday(it.date)]; const list=(c&&c.data&&c.data.revisions)||[];
+  /* 초안 기록은 처음 쓴 주(week_start)에 묶여 있음. 글 날짜를 다른 주로 옮겨도 레퍼런스·검토 칸이 사라지지 않게 읽어 둔 모든 주에서 찾음 */
+  const list=Object.values(THRB).flatMap(c=>(c&&c.data&&c.data.revisions)||[]);
   return list.filter(r=>r.plan_id===it.notionId).sort((a,b)=>b.version-a.version)[0]||null;
 }
 function thrRevPanel(it){
@@ -5647,6 +5658,10 @@ function thrRevPanel(it){
     <div class="thrrv__btns"><button type="button" class="thrrv__re" data-thrrv-re="${rv.id}">다시 쓰기</button><button type="button" class="thrrv__ok" data-thrrv-ok="${rv.id}">승인</button></div>
   </div>`;
 }
+function thrRevWeek(revId, p){
+  for(const c of Object.values(THRB)){ const r=((c&&c.data&&c.data.revisions)||[]).find(x=>x.id===revId); if(r&&r._wk) return r._wk; }
+  return p&&p.date?thrMonday(p.date):'';
+}
 async function thrApprove(revId, planId){
   const p=DB.plans.find(x=>x.id===planId); if(!p) return;
   if(p.dirty||p._writing){ toast('본문 저장이 끝난 뒤 승인해 주세요',2600); return; }
@@ -5655,7 +5670,7 @@ async function thrApprove(revId, planId){
     const j=await api({action:'thrapprove',revision_id:revId,final_text:String(p.body||''),reasons:THRSEL[revId]||[],note});
     if(j&&j.missing){ toast('검토 기능이 아직 서버에 없습니다',3000); return; }
     toast(j.revision&&j.revision.changed?'고친 내용과 함께 승인됨':'그대로 승인됨',1800);
-    delete THRSEL[revId]; thrBoardLoad(thrMonday(p.date),true);
+    delete THRSEL[revId]; thrBoardLoad(thrRevWeek(revId,p),true);
   }catch(e){ toast(String(e.message||e),4000); }
 }
 async function thrRewrite(revId, planId){
@@ -5665,7 +5680,7 @@ async function thrRewrite(revId, planId){
   try{
     const j=await api({action:'thrrewrite',revision_id:revId,reasons:r,note});
     if(j&&j.missing){ toast('검토 기능이 아직 서버에 없습니다',3000); return; }
-    toast('다시 쓰기로 돌려보냄',1800); delete THRSEL[revId]; if(p) thrBoardLoad(thrMonday(p.date),true);
+    toast('다시 쓰기로 돌려보냄',1800); delete THRSEL[revId]; { const w=thrRevWeek(revId,p); if(w) thrBoardLoad(w,true); }
   }catch(e){ toast(String(e.message||e),4000); }
 }
 /* 다음 주 레퍼런스: 레오가 고른 계정별 7개(+예비). 아닌 것만 빼면 토 18:00에 확정 */
@@ -5724,7 +5739,7 @@ async function addThrRefs(planId, files){
 }
 function threadsView(b,ym,all){
   const list=all.filter(x=>(x.kind||'영상')==='텍스트');
-  if(!(EMBED&&EMBED.ro) && !viewOnly() && thrBrandKey(b.name)) thrWeeksOf(ym).forEach(w=>{ const c=THRB[w]; if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>thrBoardLoad(w),0); });
+  if(!(EMBED&&EMBED.ro) && !viewOnly() && thrBrandKey(b.name)) thrWeeksAround(ym).forEach(w=>{ const c=THRB[w]; if(!c||(!c.loading&&Date.now()-c.at>60_000)) setTimeout(()=>thrBoardLoad(w),0); });
   const [y,m]=ym.split('-').map(Number);
   const dim=new Date(y,m,0).getDate();
   const byDate={};
