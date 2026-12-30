@@ -3145,6 +3145,13 @@ html body #view .thrref__g{display:grid;grid-template-columns:repeat(auto-fill,m
 html body #view .thrref__i{position:relative;line-height:0}
 html body #view .thrref__i img{width:100%;max-height:420px;object-fit:contain;border-radius:8px;border:1px solid var(--line);background:#F4F5F9;display:block}
 html body #view .thrref__wait{display:block;padding:20px 0;font-size:12px;line-height:1.4;color:var(--mut);text-align:center}
+html body #view .thrref__i video{width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#14161C;display:block}
+html body #view .thrref__car{grid-column:1/-1}
+html body #view .thrref__slide[hidden]{display:none}
+html body #view .thrref__nav{position:absolute;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,22,28,.7);color:#fff;font-size:16px;line-height:28px;padding:0;cursor:pointer;z-index:1}
+html body #view .thrref__nav--p{left:6px} html body #view .thrref__nav--n{right:6px}
+html body #view .thrref__src{grid-column:1/-1;font-size:11px;line-height:1.4;color:var(--mut);margin-top:-2px}
+html body #view .thrref__cnt{position:absolute;top:6px;left:6px;padding:3px 8px;border-radius:999px;background:rgba(20,22,28,.7);color:#fff;font-size:11px;line-height:1.3;font-weight:600}
 html body #view .thrref__x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(20,22,28,.7);color:#fff;font-size:11px;cursor:pointer;line-height:22px;padding:0}
 html body #view .thrref__drop{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.5;color:var(--mut);padding:12px}
 html body #view .thrside{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -5562,29 +5569,61 @@ function toggleEmbed(planId, idx, url){
 /* 초안이 따라 쓴 레퍼런스(threads_ops.reference_posts). 캡처는 cap/<글ID>.jpg → /refs/cap/ 에 정적 파일로 둠 */
 function thrRefImgUrl(path){
   const p=String(path||'');
-  if(/^cap\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/.test(p)) return '/refs/'+p;
+  if(/^cap\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|mp4|mov|webm)$/.test(p)) return '/refs/'+p;
+  if(/^\/refs\/cap\/[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp|mp4|mov|webm)$/.test(p)) return p;
   if(/^https:\/\//.test(p)) return p;
   return '';
+}
+/* 원문 사진·영상 목록: capture_url(없으면 image_path) 다음에 structure.capture_urls를 원문 순서대로. 배열이 없으면 한 장 */
+function thrRefMedia(r){
+  const out=[]; const add=u=>{ const x=thrRefImgUrl(u); if(x && !out.includes(x)) out.push(x); };
+  add(r.capture_url||r.image_path);
+  if(Array.isArray(r.capture_urls)) r.capture_urls.forEach(add);
+  return out;
+}
+const thrIsVid=u=>/\.(mp4|mov|webm)(\?|#|$)/i.test(u||'');
+/* 여러 장 넘기기: 다시 그리지 않고 칸 안에서만 바꿈 */
+if(!window.__thrCarInit){ window.__thrCarInit=1;
+  document.addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('[data-carnav]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const car=b.closest('.thrref__car'); if(!car) return;
+    const sl=[...car.querySelectorAll(':scope > .thrref__slide')]; const n=sl.length; if(n<2) return;
+    const cur=Math.max(0,sl.findIndex(x=>!x.hidden)); const nx=(cur+Number(b.dataset.carnav)+n)%n;
+    sl.forEach((x,k)=>{ x.hidden=k!==nx; if(k!==nx) x.querySelectorAll('video').forEach(v=>v.pause()); });
+    const c=car.querySelector('.thrref__cnt'); if(c) c.textContent=`${nx+1} / ${n}`;
+  },true);
 }
 function thrRefPanel(it){
   const own=(it.refAtt||[]);
   const ro=!!(EMBED&&EMBED.ro) || viewOnly();
   /* 확정 레퍼런스(초안이 따라 쓴 글)의 캡처는 이 칸에 자동으로 먼저 채움. 지울 수 없고, 직접 붙인 것은 그 뒤에 */
   const rv=thrRevOf(it); const r=rv&&rv.ref;
-  const autoUrl=r?thrRefImgUrl(r.image_path):'';
+  const media=r?thrRefMedia(r):[];
+  const autoUrl=media[0]||'';
   const h=r?String(r.handle||'').replace(/^@/,''):'';
   const link=r&&/^https:\/\/(www\.)?threads\.(com|net)\//.test(String(r.post_url||''))?r.post_url:'';
   const n=own.length+(r?1:0);
+  const mc=r&&Number(r.media_count)>0?Number(r.media_count):0;
+  const short=mc>media.length&&media.length?`<div class="thrref__src">원문 ${mc}장 중 ${media.length}장</div>`:'';
   const meta=r?`<span class="thrref__meta">@${esc(h)}${r.likes?` · 좋아요 ${esc(r.likes)}`:''}${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">원문</a>`:''}</span>`:'';
   /* 캡처가 없거나 파일이 안 열리면 칸을 조용히 비우지 않고 '캡처 없음'과 원문 링크를 보여 줌 */
   const noCap=`<span class="thrref__wait">캡처 없음${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">원문 보기</a>`:''}</span>`;
-  const autoItem=!r?'':autoUrl
-    ?`<div class="thrref__i" data-nocap="${esc(noCap)}"><a href="${esc(autoUrl)}" target="_blank" rel="noopener"><img src="${esc(autoUrl)}" loading="lazy" alt="@${esc(h)} 레퍼런스" onerror="const b=this.closest('.thrref__i');b.innerHTML=b.dataset.nocap"></a></div>`
-    :`<div class="thrref__i">${noCap}</div>`;
+  const slideMiss=`<span class="thrref__wait">이 장을 불러오지 못했어요${link?` · <a href="${esc(link)}" target="_blank" rel="noopener">원문 보기</a>`:''}</span>`;
+  const mediaEl=(u,k,err)=>thrIsVid(u)
+    ?`<video src="${esc(u)}" controls playsinline preload="metadata" onerror="${err}"></video>`
+    :`<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" loading="lazy" alt="@${esc(h)} 레퍼런스 ${k+1}" onerror="${err}"></a>`;
+  const autoItem=!r?'':!autoUrl?`<div class="thrref__i">${noCap}</div>`
+    :media.length===1
+    ?`<div class="thrref__i" data-nocap="${esc(noCap)}">${mediaEl(autoUrl,0,"const b=this.closest('.thrref__i');b.innerHTML=b.dataset.nocap")}</div>`
+    :`<div class="thrref__i thrref__car" data-nocap="${esc(slideMiss)}">${media.map((u,k)=>`<div class="thrref__slide"${k?' hidden':''}>${mediaEl(u,k,"const b=this.closest('.thrref__slide');b.innerHTML=b.closest('.thrref__car').dataset.nocap")}</div>`).join('')}
+        <button type="button" class="thrref__nav thrref__nav--p" data-carnav="-1" aria-label="이전 장">‹</button><button type="button" class="thrref__nav thrref__nav--n" data-carnav="1" aria-label="다음 장">›</button>
+        <span class="thrref__cnt">1 / ${media.length}</span></div>`;
+  const autoBlock=autoItem+(autoUrl?short:'');
   return `<div class="thrref ${n?'':'thrref--empty'}" ${ro?'':`data-thrref="${it.id}" tabindex="0"`}>
     <div class="thrref__hd"><b>레퍼런스</b>${n?`<i>${n}</i>`:'<em>미첨부</em>'}${meta}
       ${ro?'':`<label class="thrref__add" title="이미지 파일 선택">+ 파일<input type="file" accept="image/*" multiple hidden data-thrref-file="${it.id}"></label>`}</div>
-    ${n?`<div class="thrref__g">${autoItem}${own.map((a,i)=>`<div class="thrref__i">${a.url?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="${esc(a.name||'')}"></a>`:`<span class="thrref__wait">불러오는 중</span>`}${ro?'':`<button type="button" class="thrref__x" data-thrref-del="${it.id}:${i}" title="삭제">✕</button>`}</div>`).join('')}</div>`
+    ${n?`<div class="thrref__g">${autoBlock}${own.map((a,i)=>`<div class="thrref__i">${a.url?`<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" loading="lazy" alt="${esc(a.name||'')}"></a>`:`<span class="thrref__wait">불러오는 중</span>`}${ro?'':`<button type="button" class="thrref__x" data-thrref-del="${it.id}:${i}" title="삭제">✕</button>`}</div>`).join('')}</div>`
       : `<div class="thrref__drop">${ro?'레퍼런스가 없습니다':'여기를 누르고 캡처를 붙여넣기 (Ctrl/⌘+V)<br>또는 이미지를 끌어다 놓기'}</div>`}
   </div>`;
 }
